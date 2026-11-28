@@ -496,12 +496,12 @@ func draw_weapon():
 		S.text(self, rect.position + Vector2(100, 64), key("reload", "R") + ": recargar", 14, S.CORAL, "body", 900)
 	# weapon list only right after switching
 	if slots_t > 0:
-		var owned:Array = p.guns.keys()
-		owned.sort()
+		var owned := Data.slots(p.guns)
 		var x := rect.end.x - owned.size() * 40
-		for i in owned:
+		for n in owned.size():
+			var i:int = owned[n]
 			var kc := Vector2(x + 18, rect.position.y - 26)
-			S.keycap(self, kc, str(i + 1), 32, Color(Data.WEAPONS[i].color) if i == g else S.CARD)
+			S.keycap(self, kc, str(n + 1), 32, Color(Data.WEAPONS[i].color) if i == g else S.CARD)
 			x += 40
 
 # ------------------------------------------------------------------ what you can do now

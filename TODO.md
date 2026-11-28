@@ -55,6 +55,8 @@ Ideas para seguir mejorando el juego, ordenadas por lo que más aportaría. Esfu
 ### 4 · Presentación
 
 - [x] 🟡 **Tienda con aspecto de puesto de feria.** Toldo de rayas con letrero y banderines, monedero con iconos (y la rebaja del feriante), pestañas con icono y fichas en cuadrícula: foto 3D de cada arma, estrellas de nivel, barras de estadísticas con la mejora siguiente, etiquetas «EN USO», «TUYA» y candado con la propiedad que hace falta; equipo con casillas de cuántos llevas; la casa con su foto, refuerzos y resistencia; propiedades con su estandarte.
+- [x] 🟢 **Armas con más detalle y cambio de arma animado.** Los siete modelos se rehicieron como juguetes de feria (corcho con cordel, campana de latón con confeti, tambor de petardos, carabina con mira y anillas, rifle con bípode y boleto, tubo de cohete a rayas, soplete con bombona y llama piloto). Al cambiar de arma el personaje baja la que lleva, la cambia a la altura de la cadera y sube la nueva con un giro, con sonido; la simulación espera 0,3 s antes del primer disparo.
+- [x] 🟢 **Teclas de arma en orden de compra.** El 1 es siempre el lanzacorchos y las siguientes teclas siguen el orden en que compraste cada arma (antes eran fijas por catálogo: 1, 4, 6…). El HUD y la tienda muestran la tecla de cada arma. Verificado en `shop_ui_test`.
 - [ ] 🟡 **Reacciones más cómicas al morir:** sombreros, conos y setas que salen volando y rebotan.
 - [ ] 🟡 **Música que reacciona más:** un tema propio para la medianoche y otro para el Gigantón, y una capa de percusión que sube con las brechas.
 - [ ] 🟢 **Voces sintetizadas para los brotados.** Gruñidos distintos por tipo y un grito al lanzarse a atacar.

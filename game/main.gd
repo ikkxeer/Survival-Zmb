@@ -199,7 +199,8 @@ func make_portraits():
 		var pt := Portrait.new(256)
 		add_child(pt)
 		pt.add_mesh(actors.gun_mesh(g), Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3.ZERO), actors.toon)
-		pt.frame(Vector3(0.16, 0.0, 0.0), 2.6, -14.0, -16.0)
+		var span := 3.1 if g == 4 else (2.3 if g == 0 else 2.6)    # long rifle further back, pistol closer
+		pt.frame(Vector3(0.22 if g == 4 else 0.16, 0.0, 0.0), span, -14.0, -16.0)
 		guns.append(pt.get_texture())
 	ui.gun_icons = guns
 
@@ -581,9 +582,10 @@ func key(code:int):
 			if build_kind >= 0 and sim.nav.skind[maxi(0, sim.nav.cell_of(cursor))] >= 0: demolish_at_cursor()
 			else: set_build(DEMOLISH)
 		"roll": start_roll()
-	if build_kind < 0 and code >= KEY_1 and code <= KEY_7:
-		var g := code - KEY_1
-		if me.guns.has(g): send_action("switch", [g])
+	if build_kind < 0 and code >= KEY_1 and code <= KEY_9:
+		var order := Data.slots(me.guns)
+		var slot := code - KEY_1
+		if slot < order.size() and order[slot] != me.gun: send_action("switch", [order[slot]])
 
 func toggle_shop():
 	var me := my_state()
@@ -605,8 +607,7 @@ func cycle_gun(d:int):
 		return
 	var me := my_state()
 	if me.is_empty(): return
-	var owned:Array = me.guns.keys()
-	owned.sort()
+	var owned := Data.slots(me.guns)
 	var i := owned.find(me.gun)
 	send_action("switch", [owned[posmod(i + d, owned.size())]])
 

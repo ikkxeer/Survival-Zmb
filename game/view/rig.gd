@@ -45,6 +45,9 @@ var fire_t := 0.0                # keeps the weapon raised for a moment after sh
 var hip_y := 0.0
 var shoulder_x := 0.36
 var gun_home := Vector3.ZERO
+var swap_t := 0.0                # weapon change: lower the old one, swap, raise the new one with a twirl
+var swap_mesh:Mesh = null
+const SWAP_TIME := 0.46
 var move_amt := 0.0
 const ROLL_TIME := 0.34          # matches the dodge length in main.gd
 var rummage := false             # searching a container or car: lean in and dig
@@ -181,6 +184,12 @@ func check_steps(pl:float, pr:float, strength:float):
 	if fposmod(pr, 1.0) < fposmod(prev_pr, 1.0) and on_step.is_valid(): on_step.call(foot_world(1.0), strength)
 	prev_pl = pl
 	prev_pr = pr
+
+func start_swap(mesh:Mesh):
+	## The held mesh is replaced halfway through, while the weapon is down at the hip.
+	swap_mesh = mesh
+	swap_t = SWAP_TIME
+	emit_fx("swap")
 
 func emit_fx(name:String):
 	if on_fx.is_valid(): on_fx.call(name, global_position)
@@ -346,6 +355,26 @@ func animate_hero(dt:float, t:float, vel:Vector2, aiming:bool, firing:bool, stat
 		gun.rotation = Vector3(0.75 * tilt - 0.3 * rack, 0.2 * tilt, 0.55 * tilt)
 		arm_l.rotation = Vector3(lerpf(-1.05, -0.15, to_belt) - 0.25 * slap, 0, lerpf(0.45, 0.05, to_belt))
 		head.rotation.x += 0.3 * tilt
+	# ---- weapon change
+	gun.scale = Vector3.ONE
+	if swap_t > 0.0:
+		swap_t = maxf(0.0, swap_t - dt)
+		var k := 1.0 - swap_t / SWAP_TIME
+		if swap_mesh != null and k >= 0.45:
+			for child in gun.get_children():
+				if child is MeshInstance3D: (child as MeshInstance3D).mesh = swap_mesh
+			swap_mesh = null
+		var down := smoothstep(0.0, 0.38, k) * (1.0 - smoothstep(0.5, 0.86, k))
+		var rise := smoothstep(0.45, 1.0, k)
+		arm_r.rotation.x = lerpf(arm_r.rotation.x, -0.2, down)
+		arm_r.rotation.z = lerpf(arm_r.rotation.z, -0.35, down)
+		arm_l.rotation.x = lerpf(arm_l.rotation.x, -0.35, down)
+		gun.position += Vector3(0.05 * down, -0.3 * down, -0.22 * down)
+		gun.rotation.x += 1.3 * down
+		if k >= 0.45: gun.rotation.z += (1.0 - rise) * TAU    # a twirl as it comes up
+		gun.scale = Vector3.ONE * (1.0 + 0.2 * sin(clampf((k - 0.45) / 0.55, 0.0, 1.0) * PI))
+		head.rotation.x += 0.18 * down
+		body.rotation.y += 0.12 * down
 	# ---- interacting
 	if using and rummage:
 		body.rotation.x = 0.55 + sin(t * 7.0) * 0.06
