@@ -153,6 +153,7 @@ func _draw():
 	draw_report()
 	draw_announce()
 	draw_crosshair()
+	draw_comm_wheel()
 
 # ------------------------------------------------------------------ crosshair
 func shot(amount:float):
@@ -568,27 +569,84 @@ func draw_world_marks():
 		var col:Color = m[1]
 		var label:String = m[2]
 		var on:bool = m[3]
+		var icon_name:String = m[4] if m.size() > 4 else ""
 		if on:
-			pin(sp, col, label, false)
+			pin(sp, col, label, false, Vector2.ZERO, icon_name)
 		else:
 			var center := size * 0.5
 			var dir := (sp - center).normalized()
 			var edge := center + dir * minf(absf((size.x * 0.5 - 56) / maxf(0.001, absf(dir.x))), absf((size.y * 0.5 - 56) / maxf(0.001, absf(dir.y))))
-			pin(edge, col, label, true, dir)
+			pin(edge, col, label, true, dir, icon_name)
 
-func pin(at:Vector2, col:Color, label:String, edge:bool, dir:Vector2 = Vector2.ZERO):
+func pin(at:Vector2, col:Color, label:String, edge:bool, dir:Vector2 = Vector2.ZERO, icon_name:String = ""):
 	if edge:
 		var perp := Vector2(-dir.y, dir.x)
 		draw_colored_polygon(PackedVector2Array([at + dir * 26, at + dir * 12 + perp * 10, at + dir * 12 - perp * 10]), S.INK)
 	var top := at + Vector2(0, -22) if not edge else at
-	draw_circle(top, 13, S.INK)
-	draw_circle(top, 10.5, col)
+	var r := 16.0 if icon_name != "" else 13.0
+	draw_circle(top, r + 2.5, S.INK)
+	draw_circle(top, r, col)
 	if not edge: draw_colored_polygon(PackedVector2Array([top + Vector2(-8, 7), top + Vector2(8, 7), at]), S.INK)
+	if icon_name != "":
+		S.icon(self, icon_name, top + Vector2(-10, -10), 20, Color.WHITE)
 	if label == "": return
 	var w := S.text_width(label, 14) + 18
-	var rect := Rect2(top + Vector2(-w * 0.5, 16), Vector2(w, 24))
+	var loff := 19.0 if icon_name != "" else 16.0
+	var rect := Rect2(top + Vector2(-w * 0.5, loff), Vector2(w, 24))
 	draw_style_box(S.card(S.CARD, 12, S.INK, 2, 2), rect)
 	S.text(self, rect.position + Vector2(9, 17), label, 14, S.INK, "body", 800)
+
+# ------------------------------------------------------------------ comm wheel
+func draw_comm_wheel():
+	var w:Dictionary = local.get("wheel", {})
+	if not w.get("open", false): return
+	var center:Vector2 = size * 0.5
+	var radius := 110.0
+	var inner := 36.0
+	var sel:int = w.get("sel", -1)
+	var wvec:Vector2 = w.get("vec", Vector2.ZERO)
+	var wkey:String = w.get("key", "G")
+	# shadow
+	draw_circle(center, radius + 8, Color(0, 0, 0, 0.45))
+	# 4 sectors: 0=arriba, 1=derecha, 2=abajo, 3=izquierda
+	var sector_dirs := [Vector2(0, -1), Vector2(1, 0), Vector2(0, 1), Vector2(-1, 0)]
+	for i in 4:
+		var pdef:Dictionary = Data.PINGS[i]
+		var base_col := Color(pdef.color)
+		var fill_col := base_col.lightened(0.18) if i == sel else base_col.darkened(0.18)
+		fill_col.a = 0.88
+		# build sector polygon (~quarter circle)
+		var pts := PackedVector2Array()
+		pts.append(center + sector_dirs[i] * inner)
+		var a_start := TAU * i / 4.0 - TAU / 8.0
+		var a_end := a_start + TAU / 4.0
+		var steps := 12
+		for step in steps + 1:
+			var angle := a_start + (a_end - a_start) * step / steps
+			pts.append(center + Vector2(cos(angle), sin(angle)) * radius)
+		draw_colored_polygon(pts, fill_col)
+		draw_polyline(pts, S.INK, 1.5, true)
+		# icon + label centrado en el sector
+		var sd:Vector2 = sector_dirs[i]
+		var icon_center := center + sd * ((inner + radius) * 0.5)
+		var iname:String = pdef.icon
+		S.icon(self, iname, icon_center + Vector2(-10, -22), 20, Color.WHITE)
+		var lbl:String = pdef.label
+		S.text(self, icon_center + Vector2(-S.text_width(lbl, 13) * 0.5, -2), lbl, 13, Color.WHITE, "body", 700)
+		# hint tecla 1-4
+		var hint := str(i + 1)
+		var hw := S.text_width(hint, 11) + 10
+		var hrect := Rect2(icon_center + Vector2(-hw * 0.5, 14), Vector2(hw, 18))
+		draw_style_box(S.card(S.CARD, 8, S.INK, 1, 1), hrect)
+		S.text(self, hrect.position + Vector2(5, 13), hint, 11, S.INK, "body", 800)
+	# inner hub
+	draw_circle(center, inner, S.INK)
+	draw_circle(center, inner - 2.5, S.PAPER)
+	S.text(self, center + Vector2(-S.text_width(wkey, 13) * 0.5, 5), wkey, 13, S.INK, "body", 800)
+	# pointer dot following mouse direction
+	if wvec.length() > 0.1:
+		var dot_pos := center + wvec.normalized() * (inner - 7.0)
+		draw_circle(dot_pos, 5, S.INK)
 
 # ------------------------------------------------------------------ messages
 func draw_toasts():

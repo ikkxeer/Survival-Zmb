@@ -58,6 +58,13 @@ const MELEE = {"name":"Sartén", "dmg":34.0, "rate":0.5, "range":1.9, "arc":1.9,
 const GRENADE = {"dmg":120.0, "radius":2.9, "range":11.0, "price":4}
 const MEDKIT = {"heal":55.0, "price":6}
 
+const PINGS = [
+	{"id":"aqui", "label":"¡Aquí!", "icon":"pin", "color":"ffd166", "sound":"ping_here"},
+	{"id":"peligro", "label":"Peligro", "icon":"warn", "color":"ff6b6b", "sound":"ping_danger"},
+	{"id":"municion", "label":"Necesito munición", "icon":"ammo", "color":"f2a93b", "sound":"ping_ammo"},
+	{"id":"pieza", "label":"Voy a por la pieza", "icon":"bulb", "color":"4cc9f0", "sound":"ping_piece"},
+]
+
 # ---------------------------------------------------------------- enemies
 const ENEMIES = [
 	{"name":"Brotado", "hp":50.0, "speed":1.75, "dmg":9.0, "cd":1.1, "struct":1.0, "r":0.38, "coins":1, "xp":2, "from":1},

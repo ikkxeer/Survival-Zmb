@@ -26,7 +26,7 @@ Ideas para seguir mejorando el juego, ordenadas por lo que más aportaría. Esfu
 ### 2 · Jugabilidad
 
 - [ ] 🔴 **Mando y Steam Deck.** Mover con el stick izquierdo y apuntar con el derecho (con ayuda a la puntería), menús navegables con cruceta y la barra de construcción en una rueda radial. Es lo que más abriría el juego a jugar en el sofá.
-- [ ] 🟡 **Rueda de comunicación.** Sustituir el único «pedir apoyo» por cuatro mensajes rápidos: «¡aquí!», «peligro», «necesito munición» y «voy a por la pieza», cada uno con su icono y sonido.
+- [x] 🟡 **Rueda de comunicación.** Sustituir el único «pedir apoyo» por cuatro mensajes rápidos: «¡aquí!», «peligro», «necesito munición» y «voy a por la pieza», cada uno con su icono y sonido. → Implementado: `data.gd` define `PINGS[4]` con id/label/icono/color/sonido; `match.gd` añade `ping_kind` al jugador y lo incluye en el snapshot (`pk`); `audio.gd` sintetiza cuatro sonidos distintos; `ui/style.gd` añade iconos vectoriales; `main.gd` gestiona la rueda radial (mantener tecla abre la rueda, soltar envía el mensaje seleccionado, 1–4 selección directa); `ui/hud.gd` dibuja la rueda de cuatro sectores y pines con icono; `interface.gd` muestra el tipo de ping en el plano grande. Tests de integración extendidos en `tests/coop_test.gd`.
 - [ ] 🟡 **Nuevas defensas con personalidad:**
   - **Portón de feria:** barricada que los vecinos abren y cierran y los brotados no.
   - **Altavoz señuelo:** atrae a los brotados cercanos con música de verbena.
@@ -41,7 +41,7 @@ Ideas para seguir mejorando el juego, ordenadas por lo que más aportaría. Esfu
   - Una lluvia de semillas que hace brotar enemigos dentro del territorio.
   - Una procesión de cabezudos que cruza el barrio.
   - Un apagón parcial que deja a oscuras solo un lado de la casa.
-- [ ] 🟢 **Rescatar arrastrando.** Poder cargar con un compañero caído hacia la casa en lugar de solo reanimarlo en el sitio.
+- [x] 🟢 **Rescatar arrastrando.** Poder cargar con un compañero caído hacia la casa en lugar de solo reanimarlo en el sitio. → Implementado: mantener `E` junto a un caído durante 0,6 s lo levanta al hombro (movimiento al 65% de velocidad); el caído se mueve con el portador y no pierde vida mientras es arrastrado; al entrar en la zona de la casa se reanima automáticamente con 25 HP; `E` largo de nuevo lo suelta. Golpear al portador cancela el arrastre. `match.gd` añade campo `dragging` al jugador y al snapshot.
 - [ ] 🟡 **Armas con efectos propios** al llegar al nivel máximo: confeti que frena, corchos que rebotan, petardos que aturden.
 
 ### 3 · Contenido y rejugabilidad

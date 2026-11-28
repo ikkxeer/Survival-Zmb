@@ -86,6 +86,33 @@ func run():
 	sim.hurt_player(sim.players[1], 999.0)
 	game._unhandled_input(key(KEY_G))
 	check(sim.players[1].ping == sim.players[1].p, "Los caídos piden rescate en su posición")
+	# --- rueda de comunicación ---
+	# mark() con kind 1-3 actualiza ping_kind
+	var fall_pos:Vector2 = sim.players[1].p
+	sim.players[1].ping_left = 0.0
+	sim.mark(1, fall_pos, 1)
+	check(sim.players[1].ping_kind == 1, "mark kind=1 registra Peligro")
+	sim.players[1].ping_left = 0.0
+	sim.mark(1, fall_pos, 2)
+	check(sim.players[1].ping_kind == 2, "mark kind=2 registra Munición")
+	sim.players[1].ping_left = 0.0
+	sim.mark(1, fall_pos, 3)
+	check(sim.players[1].ping_kind == 3, "mark kind=3 registra A-por-la-pieza")
+	# snapshot incluye pk
+	var sn:Dictionary = sim.snapshot()
+	var pk_val:int = int(sn.pl[1].get("pk", -1))
+	check(pk_val == 3, "snapshot incluye pk correcto")
+	# wheel_pick_at: las cuatro direcciones cardinales
+	check(game.wheel_pick_at(Vector2(0, -1)) == 0, "Arriba → ¡Aquí!")
+	check(game.wheel_pick_at(Vector2(1, 0)) == 1, "Derecha → Peligro")
+	check(game.wheel_pick_at(Vector2(0, 1)) == 2, "Abajo → Munición")
+	check(game.wheel_pick_at(Vector2(-1, 0)) == 3, "Izquierda → A por la pieza")
+	# finish_wheel envía el mensaje seleccionado
+	game.open_wheel()
+	sim.players[0].ping_left = 0.0
+	game.wheel_sel = 0
+	game.finish_wheel(true)
+	check(sim.players[0].ping_kind == 0, "finish_wheel kind=0 envía ¡Aquí!")
 	game._unhandled_input(key(KEY_M))
 	check(not game.map_open, "El plano se cierra")
 	game.stop("")

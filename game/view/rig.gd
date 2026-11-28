@@ -568,9 +568,9 @@ func animate_zombie(dt:float, t:float, vel:Vector2, flags:int, flash:float = 0.0
 	else:
 		body.scale = Vector3.ONE
 	if emerge < 1.0: emerge_pose(t)
-	elif tinted == false and dirt > 0.0:
+	elif dirt > 0.0:
 		dirt = 0.0
-		set_tint(Color.WHITE)
+		if not tinted: set_tint(Color.WHITE)
 		arm_l.scale = Vector3.ONE
 		arm_r.scale = Vector3.ONE
 

@@ -173,6 +173,11 @@ func build_bank():
 		return (sin(TAU * f * t) * 0.5 + sin(TAU * f * 2.01 * t) * 0.18 + sin(TAU * f * 3.0 * t) * 0.08 + noise() * 0.05) * env * 0.7
 	), 0.5))
 	bank.toll = wav(synth(3.2, func(t, i): return (sin(TAU * 196 * t) + 0.5 * sin(TAU * 392.7 * t) * exp(-1.2 * t) + 0.35 * sin(TAU * 523 * t) * exp(-2.0 * t) + 0.25 * sin(TAU * 98 * t)) * 0.32 * exp(-1.1 * t) * minf(1.0, t * 150.0)))
+	# quick communication cues: "¡Aquí!", "Peligro", "Necesito munición", "Voy a por la pieza"
+	bank.ping_here = wav(mix(synth(0.14, func(t, i): return sin(TAU * 880 * t) * exp(-18 * t) * 0.35), synth(0.24, func(t, i): return sin(TAU * 1175 * t) * exp(-12 * t) * 0.4), 0.08))
+	bank.ping_danger = wav(mix(synth(0.14, func(t, i): return signf(sin(TAU * 920 * t)) * exp(-14 * t) * 0.22), synth(0.22, func(t, i): return signf(sin(TAU * 620 * t)) * exp(-10 * t) * 0.24), 0.11))
+	bank.ping_ammo = wav(mix(lowpass(synth(0.06, func(t, i): return (noise() * 0.6 + sin(TAU * 1400 * t)) * exp(-60 * t) * 0.45), 0.5), synth(0.16, func(t, i): return (sin(TAU * 740 * t) + 0.4 * sin(TAU * 1480 * t)) * exp(-20 * t) * 0.32), 0.08))
+	bank.ping_piece = wav(bank_arp([587.3, 740.0, 880.0]))
 
 func bank_arp(freqs:Array) -> PackedFloat32Array:
 	var out := PackedFloat32Array()

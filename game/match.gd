@@ -173,6 +173,7 @@ func player_speed(p:Dictionary) -> float:
 	if p.role == 3 and p.buff > 0: s *= 1.45
 	if p.get("carry", -1) >= 0: s *= 0.8
 	if p.get("cargo", -1) >= 0: s *= 0.85
+	if p.get("dragging", -1) >= 0: s *= 0.65
 	if p.st == 1: s = 0.9
 	return s
 
@@ -189,7 +190,7 @@ func join(id:int, role:int, name:String = "", rank:int = 1) -> bool:
 		"fire": false, "use": false, "roll": false, "ab": 0.0, "buff": 0.0, "med": 2 if role == 1 else 1,
 		"tr": 2, "kills": 0, "notice": "", "nt": 0.0, "hold": "", "ht": 0.0, "hm": 0.0, "hkey": "",
 		"prompt": "", "ready": false, "melee": 0.0, "heal": 0.0, "acc": 0.0, "last": time, "fix": 0,
-		"ping": null, "ping_left": 0.0, "active": time, "last_p": Vector2.ZERO, "helped": 0, "carry": -1, "cargo": -1, "dmg": 0.0, "flame": 0.0, "cursor": Vector2.ZERO,
+		"ping": null, "ping_left": 0.0, "ping_kind": 0, "active": time, "last_p": Vector2.ZERO, "helped": 0, "carry": -1, "cargo": -1, "dragging": -1, "dmg": 0.0, "flame": 0.0, "cursor": Vector2.ZERO,
 		"tally": {"shots":0, "hits":0, "built":0, "freed":0, "revived":0}, "streak":0, "streak_t":-9.0,
 	}
 	players[id] = p
@@ -313,6 +314,7 @@ func leave(id:int):
 	if players.erase(id): emit("leave", [id])
 
 func drop_piece(p:Dictionary):
+	p["dragging"] = -1    # stop dragging if carried by someone who falls
 	if p.cargo >= 0:
 		for j in jobs:
 			if j.id == p.cargo:
@@ -359,6 +361,9 @@ func hurt_player(p:Dictionary, dmg:float, _src:Vector2 = Vector2.ZERO):
 	if p.hkey != "" and p.hm > 0:
 		p.ht = 0.0          # being hit interrupts reviving, carrying, scavenging…
 		p.hkey = "hit"
+	# drop dragged teammate if hit
+	if p.get("dragging", -1) >= 0:
+		p.dragging = -1
 	if p.hp <= 0:
 		p.hp = 0.0
 		p.st = 1
@@ -379,7 +384,7 @@ func give_xp(p:Dictionary, amount:int):
 	p.xp += amount
 	p.lvl = Data.level_for(p.xp)
 	if p.lvl > before:
-		p.hpmax = 100.0 + 8.0 * (p.lvl - 1)
+		p.hpmax = 100.0 + (15.0 if p.get("rank", 1) >= 3 else 0.0) + 8.0 * (p.lvl - 1)
 		p.hp = minf(p.hpmax, p.hp + 25)
 		emit("level", [p.p.x, p.p.y, p.lvl])
 		say(p, "¡Nivel %d! Tu oficio mejora." % p.lvl)
@@ -393,7 +398,9 @@ func act(id:int, action:String, args:Array = []):
 		p.ready = not p.ready
 		return
 	if action == "ping":
-		mark(id, args[0] if args.size() > 0 else p.p)
+		var pt = args[0] if args.size() > 0 else p.p
+		var kind := int(args[1]) if args.size() > 1 else 0
+		mark(id, pt, kind)
 		return
 	if action == "medkit" and p.st == 1:
 		if p.med <= 0: return say(p, "No te quedan botiquines")
@@ -459,15 +466,17 @@ func act(id:int, action:String, args:Array = []):
 		"job_abandon":
 			if args.size() > 0: job_abandon(p, int(args[0]))
 
-func mark(id:int, point) -> bool:
+func mark(id:int, point, kind:int = 0) -> bool:
 	## Team signal: lasts PING_DURATION, one every PING_INTERVAL. Fallen players mark where they lie.
 	if phase == P.OVER or not players.has(id): return false
 	if not (point is Vector2) or not (point as Vector2).is_finite(): return false
 	var p:Dictionary = players[id]
 	if p.ping_left > PING_DURATION - PING_INTERVAL: return false
+	kind = clampi(kind, 0, Data.PINGS.size() - 1)
 	p.ping = p.p if p.st != 0 else (point as Vector2).clamp(Map.BOUNDS.position, Map.BOUNDS.end)
+	p.ping_kind = kind
 	p.ping_left = PING_DURATION
-	emit("ping", [p.ping.x, p.ping.y, id])
+	emit("ping", [p.ping.x, p.ping.y, id, kind])
 	return true
 
 static func sector_of(at:Vector2) -> int:
@@ -725,6 +734,7 @@ func ability(id:int, p:Dictionary):
 				var s:Dictionary = structures[cell]
 				if nav.center(cell).distance_to(p.p) <= 7.0 and s.hp < s.max:
 					s.hp = minf(s.max, s.hp + s.max * 0.45)
+					nav.shp[cell] = s.hp
 					fixed += 1
 			for i in sites.size():
 				if sites[i].claimed and Map.SITES[i].beacon.distance_to(p.p) <= 7.0:
@@ -1540,6 +1550,26 @@ func tick_players(dt:float):
 				emit("dead", [p.p.x, p.p.y])
 				announce("%s no ha aguantado. Volverá al amanecer" % p.name)
 			continue
+		# move dragged teammate alongside this player and auto-revive at base
+		var dragging_id:int = p.get("dragging", -1)
+		if dragging_id >= 0:
+			if players.has(dragging_id):
+				var downed:Dictionary = players[dragging_id]
+				if downed.st == 1:
+					downed.p = p.p + p.aim * -0.8
+					downed.bleed = maxf(downed.bleed, 1.0)   # keep alive while dragged
+					if Map.BASE.grow(1.5).has_point(downed.p):
+						p.dragging = -1
+						revive(downed, 25.0)
+						give_xp(p, 8)
+						p.tally.revived += 1
+						emit("revive", [downed.p.x, downed.p.y])
+						announce("¡%s ha arrastrado a %s hasta la casa!" % [p.name, downed.name])
+				else:
+					# already revived or dead: stop dragging
+					p.dragging = -1
+			else:
+				p.dragging = -1
 		if p.st == 2:
 			p.prompt = "Volverás al amanecer"
 			continue
@@ -1593,6 +1623,17 @@ func interact(id:int, p:Dictionary, dt:float):
 				p.tally.freed += 1
 				moment(25, "%s liberó a la %s de las garras de los brotados" % [p.name, Data.SURVIVORS[s.kind].name.to_lower()] if s.kind == 1 or s.kind == 3 else "%s liberó al %s de las garras de los brotados" % [p.name, Data.SURVIVORS[s.kind].name.to_lower()])
 				announce("%s ha liberado a un %s. ¡Acompañadlo a casa!" % [p.name, Data.SURVIVORS[s.kind].name.to_lower()])
+		"drag_start":
+			if p.ht >= p.hm:
+				var mate_id:int = int(target.mate_id)
+				if players.has(mate_id) and players[mate_id].st == 1:
+					p.dragging = mate_id
+					p.hkey = ""
+					say(p, "Arrastrando a %s — llévalo a la casa" % players[mate_id].name)
+		"drag_drop":
+			if p.ht >= p.hm:
+				p.dragging = -1
+				p.hkey = ""
 		"drop":
 			if p.ht >= p.hm:
 				open_drop(p, target.drop)
@@ -1693,12 +1734,23 @@ func pay_repair(p:Dictionary, amount:float) -> bool:
 	return true
 
 func find_use_target(id:int, p:Dictionary) -> Dictionary:
+	# If already dragging someone, offer to drop them (or auto-revive handled in tick)
+	var dragging_id:int = p.get("dragging", -1)
+	if dragging_id >= 0:
+		return {"type":"drag_drop", "key":"dd%d" % dragging_id, "label":"Arrastrando…", "prompt":"Mantén E: soltar al compañero aquí"}
 	for other in players:
 		if other == id: continue
 		var q:Dictionary = players[other]
 		if q.st == 1 and q.p.distance_to(p.p) < 2.3:
 			var t := 2.5 * (0.45 if p.role == 1 else 1.0) * (0.7 if has_site(1) else 1.0)
-			return {"type":"revive", "key":"rv%d" % other, "label":"Reanimando a %s" % q.name, "time":t, "mate":q, "prompt":"Mantén E: reanimar a %s" % q.name}
+			return {"type":"revive", "key":"rv%d" % other, "label":"Reanimando a %s" % q.name, "time":t, "mate":q, "prompt":"Mantén E: reanimar a %s (o toca F brevemente para arrastrar)" % q.name}
+	# drag: pick up a downed teammate and carry them toward the base
+	if p.carry < 0:
+		for other in players:
+			if other == id: continue
+			var q:Dictionary = players[other]
+			if q.st == 1 and q.p.distance_to(p.p) < 3.0:
+				return {"type":"drag_start", "key":"ds%d" % other, "label":"Levantando a %s" % q.name, "time":0.6, "mate_id":other, "prompt":"Mantén E: arrastrar a %s hacia la casa (te ralentizas)" % q.name}
 	if p.role == 1:
 		for other in players:
 			var q:Dictionary = players[other]
@@ -1984,6 +2036,7 @@ func tick_structures(dt:float):
 					var o:Dictionary = structures[other]
 					if other != cell and o.hp < o.max and nav.center(other).distance_to(c) < 6.0:
 						o.hp = minf(o.max, o.hp + rate * dt)
+						nav.shp[other] = o.hp
 
 func near_enemies(at:Vector2, radius:float) -> Array:
 	var out := []
@@ -2363,9 +2416,9 @@ func snapshot() -> Dictionary:
 		var p:Dictionary = players[id]
 		pl[id] = {"name":p.name, "role":p.role, "slot":p.slot, "p":p.p, "aim":p.aim, "hp":p.hp, "hpmax":p.hpmax, "st":p.st,
 			"bleed":p.bleed, "coins":p.coins, "xp":p.xp, "lvl":p.lvl, "gun":p.gun, "guns":p.guns, "mag":p.mag, "res":p.res,
-			"rl":p.rl, "rlmax":p.rlmax, "ab":p.ab, "buff":p.buff, "med":p.med, "tr":p.tr, "kills":p.kills, "helped":p.helped, "carry":p.carry, "cargo":p.cargo, "rank":p.get("rank", 1),
+			"rl":p.rl, "rlmax":p.rlmax, "ab":p.ab, "buff":p.buff, "med":p.med, "tr":p.tr, "kills":p.kills, "helped":p.helped, "carry":p.carry, "cargo":p.cargo, "dragging":p.get("dragging", -1), "rank":p.get("rank", 1),
 			"notice":p.notice if p.nt > 0 else "", "hold":p.hold, "hk":p.hkey, "ht":p.ht, "hm":p.hm, "prompt":p.prompt, "ready":p.ready,
-			"roll":p.roll, "fix":p.fix, "ping":p.ping, "ping_left":p.ping_left, "dmg":p.dmg, "fire":p.fire and p.rl <= 0, "use":p.use}
+			"roll":p.roll, "fix":p.fix, "ping":p.ping, "ping_left":p.ping_left, "pk":p.get("ping_kind", 0), "dmg":p.dmg, "fire":p.fire and p.rl <= 0, "use":p.use}
 		if phase == P.OVER: pl[id].tl = p.tally.duplicate()    # the end screen's numbers, only once
 	var si := []
 	for s in sites: si.append([s.claimed, s.hp, s.max])

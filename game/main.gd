@@ -85,6 +85,9 @@ var rmb_travel := 0.0
 var orbiting := false
 var saved_cursor := Vector2.ZERO
 var map_click := false
+var wheel_open := false
+var wheel_vec := Vector2.ZERO
+var wheel_sel := 0
 var autopilot := {}        # tests and benchmarks: {"move":Vector2, "cursor":Vector2, "buttons":int}
 var latency := 0.0          # simulated one-way delay for clients (--latencia=ms)
 var lag_in := []
@@ -273,6 +276,7 @@ func start(which:String, role:int, address:String, player_name:String):
 	elif ui.variant != 0:
 		sim.set_variant(ui.variant)
 	sim.join(1, chosen_role, chosen_name, profile.rank(chosen_role))
+	if not resume.is_empty() and sim.players.has(1): xp_saved = sim.players[1].xp
 	open_journal()
 	state = sim.snapshot()
 	if mode == "host":
@@ -340,6 +344,7 @@ func stop(reason:String):
 	if mode != "join": flush_journal()
 	journal_file = null
 	mode = ""
+	wheel_open = false
 	end_orbit()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	camera.reset()
@@ -366,6 +371,9 @@ func stop(reason:String):
 
 func set_paused(v:bool):
 	paused = v
+	if v:
+		wheel_open = false
+		cancel_orbit()
 	ui.pause.visible = v
 	if not v:
 		ui.settings_panel.visible = false
@@ -468,6 +476,33 @@ func set_build(k:int):
 func _notification(what):
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT: end_orbit()
 
+func ui_k() -> float:
+	return 1.0 / maxf(0.1, get_tree().root.content_scale_factor)
+
+func cancel_orbit():
+	rmb_down = false
+	end_orbit()
+
+func open_wheel():
+	if my_state().is_empty(): return
+	cancel_orbit()
+	wheel_open = true
+	wheel_vec = Vector2.ZERO
+	wheel_sel = 0
+
+func finish_wheel(send:bool = true):
+	if not wheel_open: return
+	wheel_open = false
+	if not send: return
+	var me := my_state()
+	if me.is_empty(): return
+	send_action("ping", [me.p, clampi(wheel_sel, 0, Data.PINGS.size() - 1)])
+
+func wheel_pick_at(v:Vector2) -> int:
+	if v.length() < 18.0: return 0
+	if absf(v.y) >= absf(v.x): return 0 if v.y < 0.0 else 2
+	return 1 if v.x > 0.0 else 3
+
 func begin_orbit():
 	orbiting = true
 	ui.orbit_reticle.visible = false
@@ -483,23 +518,39 @@ func end_orbit():
 func _input(ev:InputEvent):
 	## Runs before the interface: map clicks and right-button orbit must win over shooting.
 	if mode == "" or state.is_empty() or paused: return
+	if wheel_open:
+		if ev is InputEventMouseMotion:
+			wheel_vec = (wheel_vec + ev.relative).limit_length(96.0)
+			wheel_sel = wheel_pick_at(wheel_vec)
+			get_viewport().set_input_as_handled()
+			return
+		if ev is InputEventMouseButton and ev.pressed:
+			if ev.button_index == MOUSE_BUTTON_LEFT: finish_wheel(true)
+			elif ev.button_index == MOUSE_BUTTON_RIGHT: finish_wheel(false)
+			get_viewport().set_input_as_handled()
+			return
 	if ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_LEFT and not ev.pressed:
 		map_click = false
 	if map_open and ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
-		var w = ui.bigmap_world(ev.position)
+		var w = ui.bigmap_world(ev.position * ui_k())
 		if w != null:
 			send_action("ping", [w])
 			map_click = true
 			get_viewport().set_input_as_handled()
 		return
+	var modal_ui:bool = shop_open or ui.board.visible or ui.over.visible or ui.help_panel.visible or ui.settings_panel.visible
 	if ev is InputEventMouseMotion and rmb_down:
-		rmb_travel += ev.relative.length()
-		if not orbiting and rmb_travel > 8.0: begin_orbit()
-		if orbiting:
-			camera.orbit(ev.screen_relative)
-			get_viewport().set_input_as_handled()
+		if modal_ui:
+			cancel_orbit()
+		else:
+			rmb_travel += ev.relative.length()
+			if not orbiting and rmb_travel > 8.0: begin_orbit()
+			if orbiting:
+				camera.orbit(ev.screen_relative)
+				get_viewport().set_input_as_handled()
 	if ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_RIGHT:
 		if ev.pressed:
+			if modal_ui: return
 			rmb_down = true
 			rmb_travel = 0.0
 			rmb_t = Time.get_ticks_msec()
@@ -507,7 +558,7 @@ func _input(ev:InputEvent):
 		elif rmb_down:
 			rmb_down = false
 			if orbiting: end_orbit()
-			elif Time.get_ticks_msec() - rmb_t < 400: right_click()
+			elif not modal_ui and Time.get_ticks_msec() - rmb_t < 400: right_click()
 		get_viewport().set_input_as_handled()
 
 func right_click():
@@ -516,8 +567,9 @@ func right_click():
 
 func _unhandled_input(ev:InputEvent):
 	if mode == "" or state.is_empty(): return
-	if ev is InputEventKey and ev.pressed and not ev.echo:
-		key(ev.physical_keycode)
+	if ev is InputEventKey and not ev.echo:
+		if ev.pressed: key(ev.physical_keycode)
+		elif wheel_open and prefs.action_for(ev.physical_keycode) == "ping": finish_wheel(true)
 	if ev is InputEventMouseButton and ev.pressed:
 		if paused: return
 		match ev.button_index:
@@ -534,6 +586,7 @@ func _unhandled_input(ev:InputEvent):
 func key(code:int):
 	if ui.capture_key(code): return
 	if code == KEY_ESCAPE:
+		if wheel_open: return finish_wheel(false)
 		if shop_open: return toggle_shop()
 		if map_open: return toggle_map()
 		if ui.board.visible:
@@ -548,6 +601,11 @@ func key(code:int):
 		set_paused(not paused)
 		return
 	if paused: return
+	if wheel_open:
+		if code >= KEY_1 and code <= KEY_4:
+			wheel_sel = code - KEY_1
+			finish_wheel(true)
+		return
 	if code == KEY_F1:
 		ui.toggle_panel(ui.help_panel)
 		return
@@ -558,10 +616,12 @@ func key(code:int):
 	var me := my_state()
 	if me.is_empty(): return
 	if act == "ping":
-		send_action("ping", [me.p])
+		if Input.is_physical_key_pressed(code): open_wheel()
+		else: send_action("ping", [me.p, 0])
 		return
 	if act == "use" and me.p.distance_to(Map.BOARD) < 2.2 and state.ph != P.NIGHT:
 		ui.toggle_board()
+		if ui.board.visible: cancel_orbit()
 		return
 	if build_kind >= 0 and code >= KEY_1 and code <= KEY_9:
 		set_build(code - KEY_1)
@@ -579,7 +639,8 @@ func key(code:int):
 		"melee": melee()
 		"demolish":
 			# X takes down what is under the cursor; outside build mode it opens the tool
-			if build_kind >= 0 and sim.nav.skind[maxi(0, sim.nav.cell_of(cursor))] >= 0: demolish_at_cursor()
+			var cell := sim.nav.cell_of(cursor)
+			if build_kind >= 0 and cell >= 0 and sim.nav.skind[cell] >= 0: demolish_at_cursor()
 			else: set_build(DEMOLISH)
 		"roll": start_roll()
 	if build_kind < 0 and code >= KEY_1 and code <= KEY_9:
@@ -594,12 +655,18 @@ func toggle_shop():
 		return
 	shop_open = not shop_open
 	ui.toggle_shop(shop_open)
-	if shop_open: set_build(-1)
+	if shop_open:
+		set_build(-1)
+		wheel_open = false
+		cancel_orbit()
 
 func toggle_map():
 	map_open = not map_open
 	ui.show_map(map_open)
-	if map_open: audio.play("swing", null, -4, 0.5)
+	if map_open:
+		wheel_open = false
+		cancel_orbit()
+		audio.play("swing", null, -4, 0.5)
 
 func cycle_gun(d:int):
 	if build_kind >= 0:
@@ -612,6 +679,8 @@ func cycle_gun(d:int):
 	send_action("switch", [owned[posmod(i + d, owned.size())]])
 
 func melee():
+	var me := my_state()
+	if me.is_empty() or me.st != 0 or shop_open or map_open or ui.board.visible or ui.over.visible or ui.help_panel.visible or ui.settings_panel.visible: return
 	send_action("melee")
 	var r = actors.heroes.get(my_id())
 	if r: r.swing = 1.0
@@ -670,8 +739,8 @@ func _physics_process(dt:float):
 	var buttons := 0
 	if not me.is_empty():
 		local_move(dt, me)
-		var mouse := get_viewport().get_mouse_position()
-		var over_ui := ui.shop.visible or (ui.map_panel.visible and not ui.map_closing) or ui.board.visible or paused or ui.build_bar.get_global_rect().has_point(mouse) and build_kind >= 0
+		var mouse := get_viewport().get_mouse_position() * ui_k()
+		var over_ui := ui.shop.visible or (ui.map_panel.visible and not ui.map_closing) or ui.board.visible or ui.help_panel.visible or ui.settings_panel.visible or ui.over.visible or wheel_open or paused or (ui.build_bar.get_global_rect().has_point(mouse) and build_kind >= 0)
 		if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and build_kind < 0 and not over_ui and not map_click: buttons |= 1
 		if prefs.pressed("use") and not shop_open: buttons |= 2
 		if roll_t > 0: buttons |= 4
@@ -842,7 +911,7 @@ func handle_event(type:String, d:Array, me:int):
 				if first and owner != me: r.kick(KICK[clampi(g, 0, 7)])
 			if owner == me and first and mode != "join": local_shot(g)
 			var mine := owner == me and mode == "join"
-			if g != 5: fx.shot(owner, g, a, b, owner == me, d[6] if d.size() > 6 else -1, first and not mine)
+			fx.shot(owner, g, a, b, owner == me, d[6] if d.size() > 6 else -1, first and not mine)
 			if not mine and first: play_gun(7 if owner <= -100 else (0 if owner == -2 else g), a)
 		"flame":
 			var at := v3(d[1], d[2], 1.1)
@@ -992,10 +1061,15 @@ func handle_event(type:String, d:Array, me:int):
 		"throw": audio.play("swing", v3(d[0], d[1], 1), -4, 0.8)
 		"reload": if v3(d[0], d[1]).distance_to(v3(local_pos.x, local_pos.y)) < 3.0: audio.play("reload", v3(d[0], d[1], 1), -4)
 		"ping":
-			var col := Color(actors.SLOT_COLORS[state.pl[d[2]].slot % 4]) if state.pl.has(d[2]) else Color.WHITE
+			var kind:int = clampi(int(d[3]) if d.size() > 3 else 0, 0, Data.PINGS.size() - 1)
+			var pdef:Dictionary = Data.PINGS[kind]
+			var col := Color(actors.SLOT_COLORS[state.pl[d[2]].slot % 4]) if kind == 0 and state.pl.has(d[2]) else Color(pdef.color)
 			fx.ring(v3(d[0], d[1]), col, 0.3, 2.5, 1.2)
 			fx.ring(v3(d[0], d[1]), col, 2.0, 2.0, 5.0, true)
-			audio.play("click", null, 0, 0.6)
+			audio.play(pdef.sound, null, -1, 1.0)
+			if state.pl.has(d[2]):
+				var sender:String = state.pl[d[2]].name
+				ui.canvas.caption("%s: %s" % [sender, pdef.label])
 		"piece":
 			var b:Vector2 = Map.SITES[Data.PIECES[d[0]].site].beacon
 			fx.burst("stars", v3(b.x, b.y + 1.6, 0.1))
@@ -1016,6 +1090,7 @@ func handle_event(type:String, d:Array, me:int):
 			audio.play("bell", null, 0)
 			ui.big("¡LA GRAN VERBENA!", "Aguantad %d s hasta la traca final. Vienen por todas las calles." % int(d[0]), Color("ff9ad5"), 5.0)
 		"victory":
+			save_progress(true)
 			fireworks = 9.0
 			audio.play("claim", null, 2)
 			audio.play("dawn", null, 0)
@@ -1203,32 +1278,37 @@ func _process(dt:float):
 			var info = actors.struct_info.get(cell)
 			if info != null:
 				var def:Dictionary = Data.STRUCTURES[info[0]]
-				var up := "al máximo" if info[1] >= def.hp.size() - 1 else "F mejorar (%d mat.)" % def.up[info[1]]
-				hint = "Aquí hay %s de nivel %d · %s · X desmontar" % [def.name.to_lower(), info[1] + 1, up]
+				var up_cost := 0
+				if info[1] < def.hp.size() - 1:
+					up_cost = def.up[info[1]]
+					if p.role == 0: up_cost = maxi(1, roundi(up_cost * 0.75))
+				var up := "al máximo" if info[1] >= def.hp.size() - 1 else "%s mejorar (%d mat.)" % [prefs.key_name("grenade"), up_cost]
+				hint = "Aquí hay %s de nivel %d · %s · %s desmontar" % [def.name.to_lower(), info[1] + 1, up, prefs.key_name("demolish")]
 				actors.show_ghost(-1, Vector3.ZERO, false)
 				if info[0] == Data.S_TURRET and build_kind == Data.S_TURRET:
-					hint = "Torreta %s · clic: apilar otra encima (%d mat.)" % [["simple", "doble", "triple"][info[1]], def.up[info[1]]] if info[1] < 2 else "Torreta triple · al máximo"
+					hint = "Torreta %s · clic: apilar otra encima (%d mat.)" % [["simple", "doble", "triple"][info[1]], up_cost] if info[1] < 2 else "Torreta triple · al máximo"
 		elif not sim.in_territory(c):
 			hint = "Fuera de tu territorio: construye cerca de la casa o de una propiedad conquistada"
 		local.build_hint = hint
-	var ui_k := 1.0 / maxf(0.1, get_tree().root.content_scale_factor)
+	var k_ui := ui_k()
 	# the system cursor hides during play: the HUD draws the crosshair instead
 	var playing:bool = not paused and not shop_open and not map_open and not ui.board.visible and not ui.settings_panel.visible and not ui.help_panel.visible and s.ph != P.OVER and not p.is_empty()
 	if not orbiting:
 		var want := Input.MOUSE_MODE_HIDDEN if playing else Input.MOUSE_MODE_VISIBLE
 		if Input.mouse_mode != want: Input.mouse_mode = want
-	local.cross_on = playing and p.get("st", 0) == 0
-	local.cross = (get_viewport().get_visible_rect().size * 0.5 if orbiting else get_viewport().get_mouse_position()) * ui_k
+	local.cross_on = playing and p.get("st", 0) == 0 and not wheel_open
+	local.wheel = {"open": wheel_open, "sel": wheel_sel, "vec": wheel_vec, "key": prefs.key_name("ping")}
+	local.cross = (get_viewport().get_visible_rect().size * 0.5 if orbiting else get_viewport().get_mouse_position()) * k_ui
 	local.moving = clampf(actors.heroes[me].ground_vel.length() / 6.0, 0.0, 1.0) if actors.heroes.has(me) else 0.0
 	if not p.is_empty():
 		local.reload = 1.0 - p.rl / maxf(0.01, p.get("rlmax", 1.0)) if p.rl > 0 else 0.0
 		local.empty = p.mag.get(p.gun, 1) <= 0 and p.rl <= 0
 	if lp != Vector3.INF and not camera.is_position_behind(lp + Vector3(0, 2.4, 0)):
-		local.head = camera.unproject_position(lp + Vector3(0, 2.4, 0)) * ui_k
+		local.head = camera.unproject_position(lp + Vector3(0, 2.4, 0)) * k_ui
 	var sectors := []
 	for d in [Vector3(0, 0, -1), Vector3(1, 0, 0), Vector3(0, 0, 1), Vector3(-1, 0, 0)]:
 		var wp:Vector3 = Vector3(Map.BASE_CENTER.x, 1.5, Map.BASE_CENTER.y) + d * 7.0
-		var sp := camera.unproject_position(wp) * ui_k
+		var sp := camera.unproject_position(wp) * k_ui
 		if camera.is_position_behind(wp): sp = Vector2(sp.x, 99999.0)
 		sectors.append(sp)
 	local.sectors = sectors
@@ -1265,12 +1345,13 @@ func client_cost(p:Dictionary, kind:int) -> int:
 
 func indicators(s:Dictionary, me:int) -> Array:
 	var out := []
-	var vp := get_viewport().get_visible_rect().size
-	var add := func(world_pos:Vector3, col:Color, text:String):
+	var k_ui := ui_k()
+	var vp := get_viewport().get_visible_rect().size * k_ui
+	var add := func(world_pos:Vector3, col:Color, text:String, icon_name:String = ""):
 		if camera.is_position_behind(world_pos): return
-		var sp := camera.unproject_position(world_pos)
+		var sp := camera.unproject_position(world_pos) * k_ui
 		var on := Rect2(Vector2(30, 30), vp - Vector2(60, 60)).has_point(sp)
-		out.append([sp, col, text, on])
+		out.append([sp, col, text, on, icon_name])
 	for id in s.pl:
 		var q:Dictionary = s.pl[id]
 		if id != me and q.st == 1: add.call(v3(q.p.x, q.p.y, 1.0), Color("ff6b6b"), "¡%s!" % q.name)
@@ -1280,9 +1361,13 @@ func indicators(s:Dictionary, me:int) -> Array:
 	for id in s.pl:
 		var q:Dictionary = s.pl[id]
 		if q.ping == null: continue
+		var kind:int = clampi(int(q.get("pk", 0)), 0, Data.PINGS.size() - 1)
+		var pdef:Dictionary = Data.PINGS[kind]
 		var dist := roundi(Vector2(local_pos.x, local_pos.y).distance_to(q.ping)) if local_pos != Vector2.INF else 0
-		var col := Color("ff6b6b") if q.st != 0 else Color(actors.SLOT_COLORS[q.slot % 4])
-		add.call(v3(q.ping.x, q.ping.y, 1.7), col, "%s · %d m" % [Data.ROLES[q.role].name if id != me else "Tú", dist])
+		var col := Color("ff6b6b") if q.st != 0 else (Color(actors.SLOT_COLORS[q.slot % 4]) if kind == 0 else Color(pdef.color))
+		var who:String = Data.ROLES[q.role].name if id != me else "Tú"
+		var txt := "%s · %d m" % [who, dist] if kind == 0 else "%s (%s) · %d m" % [pdef.label, who, dist]
+		add.call(v3(q.ping.x, q.ping.y, 1.7), col, txt, pdef.icon)
 	if s.w == 1 and s.ph == P.PREP and local_pos != Vector2.INF:
 		var near := -1
 		for i in Map.LOOT.size():
@@ -1314,7 +1399,7 @@ func indicators(s:Dictionary, me:int) -> Array:
 	for m in rise_marks:
 		if m[2] < 2: continue
 		var wp := v3(m[0].x, m[0].y, 1.0)
-		var sp := camera.unproject_position(wp)
+		var sp := camera.unproject_position(wp) * k_ui
 		var behind := camera.is_position_behind(wp)
 		if behind: sp = Vector2(vp.x - sp.x, vp.y * 4.0)    # mirrored by the projection: push it below the screen
 		if not behind and Rect2(Vector2.ZERO, vp).has_point(sp): continue

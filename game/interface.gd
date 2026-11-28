@@ -341,7 +341,6 @@ func build_menu():
 	continue_button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	continue_button.custom_minimum_size.x = 370
 	continue_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	continue_button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	choices = hbox(hero,14)
 	choices.alignment = BoxContainer.ALIGNMENT_CENTER
 	solo_entry = mode_button(choices,"En solitario","Jugar por tu cuenta","house","solo",St.SUN)
@@ -524,11 +523,11 @@ func close_setup():
 	else: coop_entry.grab_focus()
 
 func _input(event:InputEvent):
-	if not menu.is_visible_in_tree(): return
 	if settings_panel.visible and event is InputEventKey and event.pressed and not event.echo:
 		if capture_key(event.physical_keycode):
 			get_viewport().set_input_as_handled()
 			return
+	if not menu.is_visible_in_tree(): return
 	if not event.is_action_pressed("ui_cancel"): return
 	if settings_panel.visible: settings_panel.hide()
 	elif help_panel.visible: help_panel.hide()
@@ -716,9 +715,9 @@ func refresh_help():
 
 %s%s%s%s moverse · Ratón apuntar · Clic izquierdo disparar · %s voltereta · %s correr · Rueda acercar o alejar la cámara
 Arrastra con el botón derecho para girar la cámara · Clic derecho corto o %s sartenazo · %s recargar · 1–7 cambiar de arma (en el orden de compra)
-%s (mantener) rebuscar, reparar, reanimar o liberar · %s habilidad del oficio · %s traca · %s botiquín · %s tienda en la casa
+%s (mantener) rebuscar, reparar, reanimar o liberar (mantener cerca de un caído más tiempo: arrastrarlo hacia la casa) · %s habilidad del oficio · %s traca · %s botiquín · %s tienda en la casa
 %s construir (1–8 o rueda elige, clic coloca, %s mejora, %s desmonta) · %s conquistar · %s o Tab plano (clic en él para señalar)
-%s pedir apoyo en tu posición (también si has caído) · Clic central señalar el punto del cursor · %s listo para la noche · Esc pausa
+%s pedir apoyo en tu posición (también si has caído; mantener: rueda de avisos con «¡aquí!», «peligro», «munición» y «a por la pieza») · Clic central señalar · %s listo para la noche · Esc pausa
 
 Materiales: compartidos por todo el equipo. Fichas: personales, para armas, mejoras y objetos.
 Cada propiedad conquistada aporta una ventaja al amanecer, pero los brotados también irán a por su estandarte.
@@ -1155,7 +1154,8 @@ func weapon_card(grid:Control, g:int, p:Dictionary, s:Dictionary, pr:Callable, s
 		shop_button(row, "En uso" if in_use else "Equipar", not in_use, func(): action.emit("switch", [g]), Color(w.color), "")
 	if owned and w.reserve > 0:
 		var ammo:int = pr.call(w.ammo_price)
-		var b := shop_button(row, "Rellenar · %d" % ammo, p.coins >= ammo and p.res[g] < 9999, func(): action.emit("ammo", [g]), St.WOOD)
+		var top:int = int(w.reserve * (1.5 if p.role == 2 else 1.0))
+		var b := shop_button(row, "Rellenar · %d" % ammo, p.coins >= ammo and p.res[g] < top, func(): action.emit("ammo", [g]), St.WOOD)
 		b.tooltip_text = "Munición en reserva: %d" % p.res[g]
 		b.size_flags_horizontal = Control.SIZE_SHRINK_END
 		b.custom_minimum_size.x = 128
@@ -1748,11 +1748,16 @@ func draw_map(c:Control, big:bool):
 		var q:Dictionary = s.pl[pid]
 		if q.ping == null: continue
 		var pm := world_to_map(c, q.ping, big, 0.2)
-		var col := CORAL if q.st != 0 else Color(SLOT_COLORS[q.slot % 4])
+		var kind:int = clampi(int(q.get("pk", 0)), 0, Data.PINGS.size() - 1)
+		var pdef:Dictionary = Data.PINGS[kind]
+		var col := CORAL if q.st != 0 else (Color(SLOT_COLORS[q.slot % 4]) if kind == 0 else Color(pdef.color))
 		var pr := 9.0 + 3.0 * sin(Time.get_ticks_msec() * 0.01)
 		c.draw_arc(pm, pr, 0, TAU, 20, St.INK, 5.0, true)
 		c.draw_arc(pm, pr, 0, TAU, 20, col, 2.5, true)
 		c.draw_colored_polygon(PackedVector2Array([pm + Vector2(0, -4), pm + Vector2(4, 0), pm + Vector2(0, 4), pm + Vector2(-4, 0)]), col)
+		if big:
+			var iname:String = pdef.icon
+			St.icon(c, iname, pm + Vector2(-9, -20), 18, Color.WHITE)
 	for pid in s.pl:
 		var q:Dictionary = s.pl[pid]
 		var pos := world_to_map(c, q.p, big, 1.2)

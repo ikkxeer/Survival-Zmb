@@ -187,6 +187,32 @@ static func icon(ci:CanvasItem, name:String, c:Vector2, s:float, tint:Color = Co
 			ci.draw_colored_polygon(pts, CORAL * tint)
 			pts.append(pts[0])
 			ci.draw_polyline(pts, INK, maxf(1.0, s * 0.06), true)
+		"pin":
+			var pts := PackedVector2Array()
+			for i in 13:
+				var a := -PI + PI * i / 12.0
+				pts.append(c + Vector2(cos(a) * 0.3, sin(a) * 0.3 - 0.1) * s)
+			pts.append(c + Vector2(0, 0.45) * s)
+			ci.draw_colored_polygon(pts, SUN * tint)
+			pts.append(pts[0])
+			ci.draw_polyline(pts, INK, maxf(1.0, s * 0.06), true)
+			ci.draw_circle(c + Vector2(0, -0.1) * s, s * 0.11, CARD)
+		"warn":
+			var pts := PackedVector2Array([c + Vector2(0, -0.4) * s, c + Vector2(0.42, 0.34) * s, c + Vector2(-0.42, 0.34) * s])
+			ci.draw_colored_polygon(pts, CORAL * tint)
+			pts.append(pts[0])
+			ci.draw_polyline(pts, INK, maxf(1.0, s * 0.06), true)
+			ci.draw_line(c + Vector2(0, -0.16) * s, c + Vector2(0, 0.1) * s, Color.WHITE, maxf(1.5, s * 0.09), true)
+			ci.draw_circle(c + Vector2(0, 0.22) * s, s * 0.045, Color.WHITE)
+		"ammo":
+			for off in [-0.24, 0.0, 0.24]:
+				var x := c.x + off * s
+				var r := Rect2(Vector2(x - 0.09 * s, c.y - 0.14 * s), Vector2(0.18 * s, 0.48 * s))
+				ci.draw_style_box(card(SUN * tint, int(s * 0.04), INK, maxi(1, int(s * 0.04)), 0), r)
+				var tip := PackedVector2Array([Vector2(x - 0.08 * s, c.y - 0.14 * s), Vector2(x, c.y - 0.38 * s), Vector2(x + 0.08 * s, c.y - 0.14 * s)])
+				ci.draw_colored_polygon(tip, WOOD)
+				tip.append(tip[0])
+				ci.draw_polyline(tip, INK, maxf(1.0, s * 0.04), true)
 
 static func bunting(ci:CanvasItem, from:Vector2, to:Vector2, count:int, sag:float, size:float, seed:int = 0):
 	## A string of paper pennants: the festival motif used on panel edges.
