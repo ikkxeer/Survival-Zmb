@@ -78,7 +78,6 @@ var shop := PanelContainer.new()
 var shop_list := VBoxContainer.new()
 var shop_tab := 0
 var shop_tabs := []
-var shop_coins := Label.new()
 var shop_sig := ""
 var board_sig := ""
 var map_panel := PanelContainer.new()
@@ -896,32 +895,63 @@ func refresh_build_bar(s:Dictionary, local:Dictionary):
 	build_stats.text = " · ".join(bits)
 	build_stats.visible = true
 
+const SHOP_SIZE := Vector2(1060, 700)
+const SHOP_TABS = [["Armas", "gun"], ["Equipo", "medkit"], ["Barrio", "house"], ["Vender", "coin"]]
+var gun_icons := []          # 3D portraits of each weapon, set by main
+var wallet := {"coins":0, "mat":0, "sale":false}
+var shop_wallet := Control.new()
+
 func build_shop():
+	## A fairground stall: a striped awning with its sign, a wallet, four tabs and
+	## a grid of item cards with 3D photos, stat bars and price buttons.
 	hud.add_child(shop)
-	shop.add_theme_stylebox_override("panel", paper_box(St.PAPER, 26, 22))
+	var frame := paper_box(St.PAPER, 26, 22)
+	frame.content_margin_top = 102
+	shop.add_theme_stylebox_override("panel", frame)
 	anchor(shop, 0.5, 0.5, Vector2(0, 0))
-	shop.custom_minimum_size = Vector2(800, 620)
+	shop.custom_minimum_size = SHOP_SIZE
+	var awning := Control.new()
+	awning.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	awning.draw.connect(func(): draw_awning(awning))
+	shop.add_child(awning)
 	var col := vbox(shop, 12)
 	var head := hbox(col, 10)
-	var t := title(head, "Puesto de la verbena", St.INK, 34)
-	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var chip := panel(head, St.SUN, 16, 14)
-	chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	chip.add_child(shop_coins)
-	shop_coins.add_theme_font_size_override("font_size", 19)
-	shop_coins.add_theme_font_override("font", St.font("title", 600))
-	shop_coins.add_theme_color_override("font_color", St.INK)
-	var tabs := hbox(col, 8)
+	var hint := label(head, "Las fichas son tuyas · los materiales, del equipo", 15, St.INK_SOFT)
+	hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hint.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	shop_wallet.custom_minimum_size = Vector2(420, 46)
+	shop_wallet.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	shop_wallet.draw.connect(func(): draw_wallet(shop_wallet))
+	head.add_child(shop_wallet)
+	var tabs := hbox(col, 10)
 	shop_tabs.clear()
-	for i in 4:
+	for i in SHOP_TABS.size():
 		var b := Button.new()
-		b.text = ["Armas", "Equipo", "Barrio", "Vender"][i]
+		b.text = SHOP_TABS[i][0]
 		b.toggle_mode = true
 		b.button_pressed = i == 0
-		b.custom_minimum_size.y = 42
+		b.custom_minimum_size.y = 48
 		b.focus_mode = Control.FOCUS_NONE
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.add_theme_stylebox_override("pressed", box(St.CORAL, 14, 12, St.INK, 3))
+		b.add_theme_font_override("font", St.font("title", 600))
+		b.add_theme_font_size_override("font_size", 20)
+		for st in [["normal", St.CARD, 4], ["hover", St.SUN.lightened(0.5), 4], ["pressed", St.CORAL, 2], ["hover_pressed", St.CORAL.lightened(0.1), 2]]:
+			var sb := box(st[1], 16, 12, St.INK, 3)
+			sb.shadow_size = 0
+			sb.shadow_offset = Vector2(0, st[2])
+			sb.shadow_color = St.INK
+			sb.content_margin_left = 40
+			b.add_theme_stylebox_override(st[0], sb)
+		for c in ["font_pressed_color", "font_hover_pressed_color"]: b.add_theme_color_override(c, Color.WHITE)
+		var ic := Control.new()
+		ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		ic.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		var icon_name:String = SHOP_TABS[i][1]
+		ic.draw.connect(func():
+			var w := St.text_width(b.text, 20, "title", 600)
+			St.icon(ic, icon_name, Vector2(ic.size.x * 0.5 - w * 0.5 - 4, ic.size.y * 0.5 - (1 if b.button_pressed else 2)), 26))
+		b.add_child(ic)
+		b.toggled.connect(func(_v): ic.queue_redraw())
 		b.pressed.connect(func():
 			shop_tab = i
 			for j in shop_tabs.size(): shop_tabs[j].button_pressed = j == i
@@ -930,50 +960,277 @@ func build_shop():
 		tabs.add_child(b)
 		shop_tabs.append(b)
 	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(0, 450)
+	scroll.custom_minimum_size = Vector2(0, 470)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	col.add_child(scroll)
 	scroll.add_child(shop_list)
 	shop_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	shop_list.add_theme_constant_override("separation", 10)
-	var foot := label(col, "T o Esc para cerrar · Las fichas son tuyas; los materiales son del equipo", 14, St.INK_SOFT)
+	shop_list.add_theme_constant_override("separation", 14)
+	var foot := label(col, "T o Esc para cerrar", 14, St.INK_SOFT)
 	foot.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	shop.visible = false
 
-func shop_row(name:String, desc:String, btn_text:String, enabled:bool, cb:Callable, accent:Color = St.SUN):
-	## One stall card: a coloured stripe, the item, a short description and its button.
-	var p := PanelContainer.new()
-	var sb := box(St.CARD, 16, 14, St.INK, 2)
-	sb.border_width_left = 12
-	sb.border_color = St.INK
-	sb.content_margin_left = 20
-	p.add_theme_stylebox_override("panel", sb)
-	p.mouse_filter = Control.MOUSE_FILTER_PASS
-	shop_list.add_child(p)
-	var stripe := Control.new()
-	stripe.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	stripe.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	stripe.draw.connect(func():
-		stripe.draw_style_box(St.card(accent, 10, Color(0, 0, 0, 0), 0, 0), Rect2(Vector2(-16, -8), Vector2(10, stripe.size.y + 16))))
-	p.add_child(stripe)
-	var r := hbox(p, 12)
-	var info := vbox(r, 2)
-	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	title(info, name, St.INK, 20)
-	var d := label(info, desc, 14, St.INK_SOFT)
-	d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	d.custom_minimum_size.x = 470
-	var b := button(r, btn_text, cb, 44)
-	b.custom_minimum_size.x = 180
+func draw_awning(c:Control):
+	## Red and cream stripes with a scalloped edge, and the stall's wooden sign.
+	var top := -99.0
+	var left := -19.0
+	var width := c.size.x + 38.0
+	var h := 46.0
+	var stripes := 14
+	var sw := width / stripes
+	c.draw_style_box(St.card(St.CORAL, 23, Color(0, 0, 0, 0), 0, 0), Rect2(left, top, width, h + 6))
+	for i in stripes:
+		if i % 2 == 1 and i > 0 and i < stripes - 1: c.draw_rect(Rect2(left + i * sw, top, sw, h), St.CARD)
+	for i in stripes:
+		var cx := left + (i + 0.5) * sw
+		var col := St.CARD if i % 2 == 1 and i > 0 and i < stripes - 1 else St.CORAL
+		c.draw_circle(Vector2(cx, top + h), sw * 0.5, col)
+		c.draw_arc(Vector2(cx, top + h), sw * 0.5, 0.0, PI, 14, St.INK, 3.0, true)
+	c.draw_line(Vector2(left, top + h), Vector2(left + width, top + h), Color(St.INK, 0.25), 2.0)
+	St.bunting(c, Vector2(left + 30, top + h + sw * 0.5 + 6), Vector2(left + width - 30, top + h + sw * 0.5 + 6), 22, 8, 14, 3)
+	# the sign hanging from the awning
+	var name := "Puesto de la verbena"
+	var tw := St.text_width(name, 32, "title", 650) + 60
+	var sign := Rect2(Vector2(c.size.x * 0.5 - tw * 0.5, top + 8), Vector2(tw, 50))
+	for x in [sign.position.x + 26, sign.end.x - 26]: c.draw_line(Vector2(x, top), Vector2(x, sign.position.y + 4), St.INK, 3.0)
+	c.draw_style_box(St.card(St.SUN, 14, St.INK, 3, 5), sign)
+	c.draw_style_box(St.card(Color(0, 0, 0, 0), 10, Color(St.INK, 0.25), 2, 0), sign.grow(-5))
+	for x in [sign.position.x + 14, sign.end.x - 14]: c.draw_circle(Vector2(x, sign.get_center().y), 3.5, St.INK)
+	St.text(c, sign.position + Vector2(0, 36), name, 32, St.INK, "title", 650, HORIZONTAL_ALIGNMENT_CENTER, sign.size.x)
+
+func draw_wallet(c:Control):
+	## Your tokens, the team's materials and the stall-keeper's discount, as chips.
+	var x := c.size.x
+	var chips := [["plank", "%d materiales" % wallet.mat, Color("f0d6b4")], ["coin", "%d fichas" % wallet.coins, St.SUN]]
+	for item in chips:
+		var w := St.text_width(item[1], 19, "title", 600) + 58
+		x -= w
+		var r := Rect2(Vector2(x, 2), Vector2(w, 40))
+		c.draw_style_box(St.card(item[2], 20, St.INK, 3, 3), r)
+		St.icon(c, item[0], r.position + Vector2(24, 20), 28)
+		St.text(c, r.position + Vector2(42, 28), item[1], 19, St.INK, "title", 600)
+		x -= 10
+	if wallet.sale:
+		var t := "−20 % feriante"
+		var w := St.text_width(t, 15, "body", 900) + 22
+		var r := Rect2(Vector2(x - w, 9), Vector2(w, 28))
+		c.draw_style_box(St.card(St.MINT, 14, St.INK, 2, 2), r)
+		St.text(c, r.position + Vector2(11, 20), t, 15, St.INK, "body", 900)
+
+func shop_grid(columns:int = 3) -> GridContainer:
+	var g := GridContainer.new()
+	g.columns = columns
+	g.add_theme_constant_override("h_separation", 14)
+	g.add_theme_constant_override("v_separation", 14)
+	g.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	shop_list.add_child(g)
+	return g
+
+func shop_card(parent:Control, width:float = 318.0, fill:Color = St.CARD) -> VBoxContainer:
+	var card := PanelContainer.new()
+	card.custom_minimum_size = Vector2(width, 0)
+	var sb := box(fill, 18, 12, St.INK, 2)
+	sb.content_margin_top = 10
+	card.add_theme_stylebox_override("panel", sb)
+	card.mouse_filter = Control.MOUSE_FILTER_PASS
+	parent.add_child(card)
+	return vbox(card, 6)
+
+func shop_button(parent:Control, text:String, enabled:bool, cb:Callable, accent:Color, icon:String = "coin", height:int = 42) -> Button:
+	## A price button: a ticket in the item's colour with a coin (or plank) icon.
+	var b := button(parent, text, cb, height)
 	b.disabled = not enabled
 	b.focus_mode = Control.FOCUS_NONE
-	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	if enabled: b.add_theme_stylebox_override("normal", box(accent.lightened(0.45), 14, 12, St.INK, 3))
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.add_theme_font_override("font", St.font("title", 600))
+	b.add_theme_font_size_override("font_size", 17)
+	for st in [["normal", accent.lightened(0.35)], ["hover", accent.lightened(0.55)], ["pressed", accent], ["disabled", St.PAPER_DARK]]:
+		var sb := box(st[1], 14, 10, St.INK if st[0] != "disabled" else Color(St.INK, 0.35), 3 if st[0] != "disabled" else 2)
+		if icon != "": sb.content_margin_left = 38
+		if st[0] == "pressed": sb.shadow_offset = Vector2(0, 1)
+		b.add_theme_stylebox_override(st[0], sb)
+	b.add_theme_color_override("font_disabled_color", Color(St.INK_SOFT, 0.7))
+	if icon != "":
+		var ic := Control.new()
+		ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		ic.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		ic.draw.connect(func(): St.icon(ic, icon, Vector2(24, ic.size.y * 0.5 - 1), 24, Color.WHITE if enabled else Color(1, 1, 1, 0.5)))
+		b.add_child(ic)
+	return b
+
+func photo(parent:Control, height:float, painter:Callable) -> Control:
+	var c := Control.new()
+	c.custom_minimum_size = Vector2(0, height)
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	c.draw.connect(func(): painter.call(c))
+	parent.add_child(c)
+	return c
+
+func backdrop(c:Control, col:Color):
+	## The coloured stage behind an item: rounded, with soft diagonal stripes.
+	var r := Rect2(Vector2.ZERO, c.size)
+	c.draw_style_box(St.card(col.lightened(0.55), 14, Color(0, 0, 0, 0), 0, 0), r)
+	var k := 0.0
+	while k < r.size.x + r.size.y:
+		var a := Vector2(maxf(0.0, k - r.size.y), minf(r.size.y, k))
+		var b := Vector2(minf(r.size.x, k), maxf(0.0, k - r.size.x))
+		c.draw_line(a, b, Color(1, 1, 1, 0.28), 9.0)
+		k += 26.0
+	c.draw_style_box(St.card(Color(0, 0, 0, 0), 14, Color(col.darkened(0.25), 0.6), 2, 0), r)
+
+func ribbon(c:Control, at:Vector2, text:String, fill:Color, fg:Color = St.INK):
+	var w := St.text_width(text, 13, "body", 900) + 18
+	var r := Rect2(at, Vector2(w, 24))
+	c.draw_style_box(St.card(fill, 12, St.INK, 2, 2), r)
+	St.text(c, r.position + Vector2(9, 17), text, 13, fg, "body", 900)
+
+func stars(c:Control, right:Vector2, filled:int, total:int = 3):
+	for i in total:
+		St.icon(c, "star", right - Vector2(i * 22, 0), 22, Color.WHITE if total - i <= filled else Color(1, 1, 1, 0.18))
+
+func weapon_stats(c:Control, g:int, lvl:int, preview:bool):
+	## Damage, rate, range and magazine as bars; the next level shows as a lighter extension.
+	var w:Dictionary = Data.WEAPONS[g]
+	var col := Color(w.color)
+	var mult := 1.0 + 0.25 * (lvl - 1)
+	var dmg:float = w.dmg * w.pellets
+	var rows := [["Daño", dmg * mult / 130.0, dmg * (mult + 0.25) / 130.0 if preview else 0.0, str(roundi(dmg * mult))],
+		["Cadencia", sqrt((1.0 / w.rate) / 16.7), 0.0, "%.1f/s" % (1.0 / w.rate)],
+		["Alcance", w.range / 28.0, 0.0, "%d m" % w.range],
+		["Cargador", sqrt(w.mag / 90.0), 0.0, str(w.mag)]]
+	for i in rows.size():
+		var y := 4.0 + i * 17.0
+		var row:Array = rows[i]
+		St.text(c, Vector2(0, y + 11), row[0], 12, St.INK_SOFT, "body", 850)
+		var bar := Rect2(Vector2(70, y + 2), Vector2(c.size.x - 70 - 52, 10))
+		c.draw_style_box(St.card(Color(St.INK, 0.12), 5, Color(0, 0, 0, 0), 0, 0), bar)
+		if row[2] > 0.0:
+			c.draw_style_box(St.card(Color(col, 0.35), 5, Color(0, 0, 0, 0), 0, 0), Rect2(bar.position, Vector2(bar.size.x * clampf(row[2], 0.06, 1.0), bar.size.y)))
+		c.draw_style_box(St.card(col, 5, St.INK, 1, 0), Rect2(bar.position, Vector2(bar.size.x * clampf(row[1], 0.06, 1.0), bar.size.y)))
+		St.text(c, Vector2(bar.end.x + 6, y + 11), row[3], 12, St.INK, "body", 900)
+
+func weapon_card(grid:Control, g:int, p:Dictionary, s:Dictionary, pr:Callable, selling:bool = false):
+	var w:Dictionary = Data.WEAPONS[g]
+	var owned:bool = p.guns.has(g)
+	var lvl:int = p.guns.get(g, 1)
+	var locked:bool = w.req >= 0 and not s.si[w.req][0]
+	var in_use:bool = owned and p.gun == g
+	var v := shop_card(grid)
+	photo(v, 118, func(c:Control):
+		backdrop(c, Color(w.color))
+		if g < gun_icons.size():
+			var side := 190.0
+			c.draw_texture_rect(gun_icons[g], Rect2(Vector2(c.size.x * 0.5 - side * 0.5, c.size.y * 0.5 - side * 0.5), Vector2(side, side)), false, Color(1, 1, 1, 0.45 if locked else 1.0))
+		if owned: stars(c, Vector2(c.size.x - 16, 18), lvl)
+		if in_use: ribbon(c, Vector2(8, 8), "EN USO", St.MINT)
+		elif owned: ribbon(c, Vector2(8, 8), "TUYA", St.SKY)
+		if locked:
+			c.draw_style_box(St.card(Color(St.INK, 0.35), 14, Color(0, 0, 0, 0), 0, 0), Rect2(Vector2.ZERO, c.size))
+			St.icon(c, "lock", c.size * 0.5 + Vector2(0, -10), 40)
+			var t := "Necesita %s" % Data.SITES[w.req].name
+			ribbon(c, Vector2(c.size.x * 0.5 - (St.text_width(t, 13, "body", 900) + 18) * 0.5, c.size.y - 32), t, St.SUN))
+	var name_row := hbox(v, 6)
+	var t := title(name_row, w.name, St.INK, 20)
+	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if owned and not selling: label(name_row, "nivel %d" % lvl, 13, St.INK_SOFT).size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var d := label(v, w.desc, 13, St.INK_SOFT)
+	d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	d.custom_minimum_size = Vector2(292, 36)
+	if not selling:
+		var stats := photo(v, 70, func(c:Control): weapon_stats(c, g, lvl, owned and lvl < 3))
+		stats.custom_minimum_size.x = 292
+	var row := hbox(v, 8)
+	if selling:
+		var value := sell_value(p, g)
+		shop_button(row, "Vender · +%d" % value, true, func(): action.emit("sell_gun", [g]), St.CORAL)
+		return
+	if not owned:
+		var price:int = pr.call(w.price)
+		shop_button(row, "Comprar · %d" % price, not locked and p.coins >= price, func(): action.emit("buy_gun", [g]), Color(w.color))
+	elif lvl < 3:
+		var cost:int = pr.call(w.up[lvl - 1])
+		shop_button(row, "Mejorar · %d" % cost, p.coins >= cost, func(): action.emit("up_gun", [g]), Color(w.color))
+	else:
+		shop_button(row, "En uso" if in_use else "Equipar", not in_use, func(): action.emit("switch", [g]), Color(w.color), "")
+	if owned and w.reserve > 0:
+		var ammo:int = pr.call(w.ammo_price)
+		var b := shop_button(row, "Rellenar · %d" % ammo, p.coins >= ammo and p.res[g] < 9999, func(): action.emit("ammo", [g]), St.WOOD)
+		b.tooltip_text = "Munición en reserva: %d" % p.res[g]
+		b.size_flags_horizontal = Control.SIZE_SHRINK_END
+		b.custom_minimum_size.x = 128
+
+func item_card(grid:Control, icon:String, col:Color, name:String, desc:String, have:int, most:int, btn:String, enabled:bool, cb:Callable, btn_icon:String = "coin", btn_col:Color = Color(0, 0, 0, 0)):
+	## Equipment and other goods: a big icon on its stage and how many you carry.
+	var v := shop_card(grid)
+	photo(v, 104, func(c:Control):
+		backdrop(c, col)
+		St.icon(c, icon, c.size * 0.5 + Vector2(0, -4), 70)
+		if most > 0:
+			var x0 := c.size.x * 0.5 - (most - 1) * 11.0
+			for i in most:
+				var at := Vector2(x0 + i * 22.0, c.size.y - 14)
+				c.draw_circle(at, 8, St.INK)
+				c.draw_circle(at, 6, col if i < have else St.CARD))
+	var t := title(v, name, St.INK, 20)
+	t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var d := label(v, desc, 13, St.INK_SOFT)
+	d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	d.custom_minimum_size = Vector2(292, 54)
+	var row := hbox(v, 8)
+	shop_button(row, btn, enabled, cb, btn_col if btn_col.a > 0 else col, btn_icon)
+
+func site_card(grid:Control, i:int, claimed:bool):
+	var col := Color(Data.SITES[i].color)
+	var v := shop_card(grid, 318.0, St.CARD if claimed else St.PAPER)
+	photo(v, 46, func(c:Control):
+		backdrop(c, col)
+		# the property's banner
+		var pole := Vector2(26, 6)
+		c.draw_line(pole, pole + Vector2(0, 36), St.INK, 3.0)
+		var flag := PackedVector2Array([pole, pole + Vector2(30, 6), pole + Vector2(0, 14)])
+		c.draw_colored_polygon(flag, col if claimed else Color("b8b0c4"))
+		flag.append(flag[0])
+		c.draw_polyline(flag, St.INK, 2.0, true)
+		St.text(c, Vector2(66, 31), Data.SITES[i].name, 20, St.INK, "title", 600)
+		if claimed: ribbon(c, Vector2(c.size.x - 112, 11), "DEL BARRIO ✓", St.MINT)
+		else: ribbon(c, Vector2(c.size.x - 92, 11), "LIBRE", St.CARD))
+	var d := label(v, Data.SITES[i].bonus, 13, St.INK_SOFT)
+	d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	d.custom_minimum_size = Vector2(292, 36)
+	if not claimed: label(v, "Conquístala en su estandarte (C)", 13, Color("a3302a"))
+
+func house_card(s:Dictionary, p:Dictionary, pr:Callable):
+	var lvl:int = s.clvl
+	var card := PanelContainer.new()
+	card.add_theme_stylebox_override("panel", box(St.CARD, 18, 14, St.INK, 2))
+	shop_list.add_child(card)
+	var h := hbox(card, 16)
+	photo(h, 150, func(c:Control):
+		backdrop(c, St.SKY)
+		if canvas.house_tex: c.draw_texture_rect(canvas.house_tex, Rect2(Vector2(c.size.x * 0.5 - 80, -6), Vector2(160, 160)), false)
+		stars(c, Vector2(c.size.x - 16, 18), lvl)).custom_minimum_size.x = 200
+	var v := vbox(h, 6)
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title(v, "Casa de la verbena · refuerzo %d de 3" % lvl, St.INK, 22)
+	var d := label(v, "Tapiar ventanas y apuntalar: +50 de resistencia máxima y reparación inmediata. Es una mejora de todo el equipo: pagas tus fichas y materiales comunes." if lvl < 3 else "La casa está reforzada al máximo.", 14, St.INK_SOFT)
+	d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	d.custom_minimum_size.x = 560
+	var bar := photo(v, 18, func(c:Control):
+		St.pill(c, Rect2(Vector2(0, 2), Vector2(c.size.x, 14)), St.MINT, float(s.core) / maxf(1.0, s.cmax))
+		St.text(c, Vector2(8, 14), "Resistencia %d / %d" % [int(s.core), int(s.cmax)], 12, St.INK, "body", 900))
+	bar.custom_minimum_size.x = 560
+	if lvl < 3:
+		var m:int = Data.CORE_UPGRADE.mat[lvl]
+		var cc:int = Data.CORE_UPGRADE.coins[lvl]
+		var row := hbox(v, 8)
+		var b := shop_button(row, "%d mat. + %d fichas" % [m, cc], s.mat >= m and p.coins >= cc, func(): action.emit("core_up", []), St.WOOD, "plank")
+		b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		b.custom_minimum_size.x = 260
 
 func shop_signature(s:Dictionary, p:Dictionary) -> String:
 	var claimed := []
 	for si in s.si: claimed.append(si[0])
-	return var_to_str([shop_tab, p.coins, s.mat, p.guns, p.gun, p.med, p.tr, p.res, s.clvl, claimed, s.pl.size()])
+	return var_to_str([shop_tab, p.coins, s.mat, p.guns, p.gun, p.med, p.tr, p.res, s.clvl, claimed, s.pl.size(), s.get("cm", []), s.get("cp", []), int(s.core / 10.0) if shop_tab == 2 else 0])
 
 func refresh_shop(force:bool = false):
 	## Rebuilt only when something it shows changes, so a click never lands on a
@@ -987,58 +1244,41 @@ func refresh_shop(force:bool = false):
 	for c in shop_list.get_children():
 		shop_list.remove_child(c)
 		c.queue_free()
-	shop_coins.text = "%d fichas · %d materiales" % [p.coins, s.mat]
 	var cm:Array = s.get("cm", [])
 	var cp:Array = s.get("cp", [])
 	var pr := func(base:int) -> int: return Data.shop_price(base, cm, cp)
-	if Data.at_home(cm, cp, 5) > 0: shop_coins.text += " · rebaja del feriante"
+	wallet = {"coins":p.coins, "mat":s.mat, "sale":Data.at_home(cm, cp, 5) > 0}
+	shop_wallet.queue_redraw()
 	match shop_tab:
 		0:
-			for g in Data.WEAPONS.size():
-				var w:Dictionary = Data.WEAPONS[g]
-				var owned:bool = p.guns.has(g)
-				var locked:bool = w.req >= 0 and not s.si[w.req][0]
-				var stats := "Daño %d · %.1f disparos/s · cargador %d · %d m" % [w.dmg * w.pellets, 1.0 / w.rate, w.mag, w.range]
-				if not owned:
-					var why := "" if not locked else " · necesita %s" % Data.SITES[w.req].name
-					shop_row(w.name + why, w.desc + "\n" + stats, "Comprar · %d" % pr.call(w.price), not locked and p.coins >= pr.call(w.price), func(): action.emit("buy_gun", [g]), Color(w.color))
-				else:
-					var lvl:int = p.guns[g]
-					if lvl < 3:
-						var cost:int = pr.call(w.up[lvl - 1])
-						shop_row("%s · nivel %d" % [w.name, lvl], "Mejora a nivel %d: +25%% de daño.\n%s" % [lvl + 1, stats], "Mejorar · %d" % cost, p.coins >= cost, func(): action.emit("up_gun", [g]), Color(w.color))
-					else:
-						shop_row("%s · nivel máximo" % w.name, stats, "En uso" if p.gun == g else "Equipar", p.gun != g, func(): action.emit("switch", [g]), Color(w.color))
-					if w.reserve > 0:
-						shop_row("Munición: " + w.name, "Rellena la reserva (ahora %d)." % p.res[g], "Rellenar · %d" % pr.call(w.ammo_price), p.coins >= pr.call(w.ammo_price), func(): action.emit("ammo", [g]), St.WOOD)
+			var grid := shop_grid()
+			for g in Data.WEAPONS.size(): weapon_card(grid, g, p, s, pr)
 		1:
-			shop_row("Botiquín · %d/3" % p.med, "%s para curarte 55 de salud. Si caes, te levanta." % k("medkit"), "Comprar · %d" % pr.call(Data.MEDKIT.price), p.coins >= pr.call(Data.MEDKIT.price) and p.med < 3, func(): action.emit("buy_medkit", []), St.MINT)
-			shop_row("Traca · %d/6" % p.tr, "%s para lanzarla: explota en área. También se fabrican en el banco de taller." % k("grenade"), "Comprar · %d" % pr.call(Data.GRENADE.price), p.coins >= pr.call(Data.GRENADE.price) and p.tr < 6, func(): action.emit("buy_traca", []), St.CORAL)
-			shop_row("Lote para el equipo", "Deja en el porche munición, un botiquín, una traca y 40 de salud para un compañero. Cuesta 4 materiales comunes.", "Preparar · 4 mat.", s.mat >= 4 and s.pl.size() > 1, func(): action.emit("bundle", []), St.SKY)
+			var grid := shop_grid()
+			var med:int = pr.call(Data.MEDKIT.price)
+			var tr:int = pr.call(Data.GRENADE.price)
+			item_card(grid, "medkit", St.MINT, "Botiquín", "%s para curarte 55 de salud. Si caes, te levanta." % k("medkit"), p.med, 3, "Comprar · %d" % med, p.coins >= med and p.med < 3, func(): action.emit("buy_medkit", []))
+			item_card(grid, "traca", St.CORAL, "Traca", "%s para lanzarla: explota en área. También se fabrican en el banco de taller." % k("grenade"), p.tr, 6, "Comprar · %d" % tr, p.coins >= tr and p.tr < 6, func(): action.emit("buy_traca", []))
+			item_card(grid, "gift", St.SKY, "Lote para el equipo", "Munición, un botiquín, una traca y 40 de salud en el porche para un compañero." if s.pl.size() > 1 else "Solo con compañeros: se deja en el porche para ellos.", 0, 0, "Preparar · 4 mat.", s.mat >= 4 and s.pl.size() > 1, func(): action.emit("bundle", []), "plank")
 		2:
-			var lvl:int = s.clvl
-			if lvl < 3:
-				var m:int = Data.CORE_UPGRADE.mat[lvl]
-				var c:int = Data.CORE_UPGRADE.coins[lvl]
-				shop_row("Casa reforzada · nivel %d" % (lvl + 1), "Tapiar ventanas y apuntalar: +50 de resistencia máxima y reparación inmediata. Mejora colectiva.", "%d mat. + %d fichas" % [m, c], s.mat >= m and p.coins >= c, func(): action.emit("core_up", []), St.WOOD)
-			else:
-				shop_row("Casa reforzada al máximo", "La casa no puede reforzarse más.", "—", false, func(): pass, St.WOOD)
-			for i in Data.SITES.size():
-				var claimed:bool = s.si[i][0]
-				shop_row(Data.SITES[i].name + (" · del barrio" if claimed else ""), Data.SITES[i].bonus, "Conquistada" if claimed else "Ve a su estandarte", false, func(): pass, Color(Data.SITES[i].color))
+			house_card(s, p, pr)
+			title(shop_list, "Propiedades del barrio", St.INK, 20)
+			var grid := shop_grid()
+			for i in Data.SITES.size(): site_card(grid, i, s.si[i][0])
 		3:
+			var grid := shop_grid()
 			var any := false
 			for g in Data.WEAPONS.size():
 				if g == 0 or not p.guns.has(g): continue
 				any = true
-				var w:Dictionary = Data.WEAPONS[g]
-				var value := sell_value(p, g)
-				shop_row("%s · nivel %d" % [w.name, p.guns[g]], "Te devuelven la mitad de lo invertido en el arma y sus mejoras.", "Vender · +%d" % value, true, func(): action.emit("sell_gun", [g]), Color(w.color))
-			if p.med > 0: shop_row("Botiquín · tienes %d" % p.med, "Véndelo si andas corto de fichas.", "Vender · +%d" % (Data.MEDKIT.price / 2), true, func(): action.emit("sell_item", ["medkit"]), St.MINT)
-			if p.tr > 0: shop_row("Traca · tienes %d" % p.tr, "Véndela si andas corto de fichas.", "Vender · +%d" % (Data.GRENADE.price / 2), true, func(): action.emit("sell_item", ["traca"]), St.CORAL)
+				weapon_card(grid, g, p, s, pr, true)
+			if p.med > 0: item_card(grid, "medkit", St.MINT, "Botiquín", "Véndelo si andas corto de fichas.", p.med, 3, "Vender · +%d" % (Data.MEDKIT.price / 2), true, func(): action.emit("sell_item", ["medkit"]), "coin", St.CORAL)
+			if p.tr > 0: item_card(grid, "traca", St.CORAL, "Traca", "Véndela si andas corto de fichas.", p.tr, 6, "Vender · +%d" % (Data.GRENADE.price / 2), true, func(): action.emit("sell_item", ["traca"]), "coin", St.CORAL)
 			if not any and p.med == 0 and p.tr == 0:
-				var l := label(shop_list, "No tienes nada que vender todavía. La pistola de feria se queda contigo.", 16, St.INK_SOFT)
+				var l := label(shop_list, "No tienes nada que vender todavía. El lanzacorchos se queda contigo.", 16, St.INK_SOFT)
 				l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			elif any:
+				label(shop_list, "Al vender un arma te devuelven la mitad de lo invertido en ella y en sus mejoras.", 14, St.INK_SOFT)
 
 func sell_value(p:Dictionary, g:int) -> int:
 	## Mirrors Match.sell_value so the button shows the exact refund.

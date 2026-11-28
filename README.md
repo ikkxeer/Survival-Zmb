@@ -341,9 +341,9 @@ Cada una tiene **estandarte, ventaja y guardianes**: despéjalos de día antes d
 
 **🛍️ El puesto de la verbena** (`T` junto a la casa) tiene cuatro pestañas:
 
-- **Armas:** comprar y mejorar.
-- **Equipo:** botiquines, tracas y **lotes** para un compañero.
-- **Barrio:** reforzar la casa y ver las propiedades.
+- **Armas:** fichas con la foto 3D de cada arma, sus barras de daño, cadencia, alcance y cargador (con la mejora siguiente en claro), estrellas de nivel, y comprar, mejorar o rellenar munición.
+- **Equipo:** botiquines, tracas y **lotes** para un compañero, con las casillas de cuántos llevas.
+- **Barrio:** reforzar la casa (con su foto, nivel y resistencia) y ver las propiedades con su estandarte.
 - **Vender:** recupera la mitad de lo invertido.
 
 **📋 Tablón de encargos.** Cada día ofrece uno **corto** y otro **ambicioso**: búsqueda, transporte, defensa o un **relevo eléctrico** perdido, que la exploradora localiza y la ingeniera instala.

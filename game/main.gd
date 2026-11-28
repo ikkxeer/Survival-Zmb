@@ -193,6 +193,15 @@ func make_portraits():
 		pt.frame(Vector3(0, h, 0), dist, -30.0, -22.0)
 		icons.append(pt.get_texture())
 	ui.build_icons = icons
+	# and of every weapon, in profile, for the shop
+	var guns := []
+	for g in Data.WEAPONS.size():
+		var pt := Portrait.new(256)
+		add_child(pt)
+		pt.add_mesh(actors.gun_mesh(g), Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3.ZERO), actors.toon)
+		pt.frame(Vector3(0.16, 0.0, 0.0), 2.6, -14.0, -16.0)
+		guns.append(pt.get_texture())
+	ui.gun_icons = guns
 
 func make_crosshair() -> ImageTexture:
 	var img := Image.create(40, 40, false, Image.FORMAT_RGBA8)
