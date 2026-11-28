@@ -366,7 +366,7 @@ func hurt_player(p:Dictionary, dmg:float, _src:Vector2 = Vector2.ZERO):
 		p.rl = 0.0
 		drop_piece(p)
 		emit("down", [p.p.x, p.p.y])
-		announce("%s ha caído. ¡Levantadlo con E!" % p.name)
+		announce("%s ha caído. ¡Levantadlo con {use}!" % p.name)
 
 func revive(p:Dictionary, hp:float):
 	if p.st == 0: return
@@ -1425,7 +1425,11 @@ func rounded_hits() -> Dictionary:
 func reseed(value:int):
 	## Replays the same match for a given seed (balance tests compare versions with it).
 	rng.seed = value
+	# forget everything _init drew with a random seed: guards, today's jobs and the ids they took
 	for e in enemies.keys(): if enemies[e].guard: enemies.erase(e)
+	jobs.clear()
+	last_jobs.clear()
+	if enemies.is_empty() and survivors.is_empty() and drops.is_empty(): serial = 0
 	for i in Map.SITES.size():
 		for g in (3 if i == 5 else 2): spawn_guard(i)
 	plan_day()
@@ -1534,7 +1538,7 @@ func tick_players(dt:float):
 		p.last_p = p.p
 		if p.st == 1:
 			p.bleed -= dt
-			p.prompt = "Has caído. Espera a un compañero%s" % (" o pulsa H para usar un botiquín" if p.med > 0 else "")
+			p.prompt = "Has caído. Espera a un compañero%s" % (" o pulsa {medkit} para usar un botiquín" if p.med > 0 else "")
 			if p.bleed <= 0:
 				p.st = 2
 				emit("dead", [p.p.x, p.p.y])
@@ -1698,47 +1702,47 @@ func find_use_target(id:int, p:Dictionary) -> Dictionary:
 		var q:Dictionary = players[other]
 		if q.st == 1 and q.p.distance_to(p.p) < 2.3:
 			var t := 2.5 * (0.45 if p.role == 1 else 1.0) * (0.7 if has_site(1) else 1.0)
-			return {"type":"revive", "key":"rv%d" % other, "label":"Reanimando a %s" % q.name, "time":t, "mate":q, "prompt":"Mantén E: reanimar a %s" % q.name}
+			return {"type":"revive", "key":"rv%d" % other, "label":"Reanimando a %s" % q.name, "time":t, "mate":q, "prompt":"Mantén {use}: reanimar a %s" % q.name}
 	if p.role == 1:
 		for other in players:
 			var q:Dictionary = players[other]
 			if other != id and q.st == 0 and q.hp < q.hpmax - 1 and q.p.distance_to(p.p) < 2.3:
-				return {"type":"heal", "key":"hl%d" % other, "label":"Curando a %s" % q.name, "mate":q, "prompt":"Mantén E: curar a %s" % q.name}
+				return {"type":"heal", "key":"hl%d" % other, "label":"Curando a %s" % q.name, "mate":q, "prompt":"Mantén {use}: curar a %s" % q.name}
 	for s in survivors:
 		if s.state == 0 and s.p.distance_to(p.p) < 2.4:
-			return {"type":"rescue", "key":"sv%d" % s.id, "label":"Liberando", "time":2.0, "surv":s, "prompt":"Mantén E: liberar al %s" % Data.SURVIVORS[s.kind].name.to_lower()}
+			return {"type":"rescue", "key":"sv%d" % s.id, "label":"Liberando", "time":2.0, "surv":s, "prompt":"Mantén {use}: liberar al %s" % Data.SURVIVORS[s.kind].name.to_lower()}
 	for d in drops:
 		if d.t <= 0 and d.p.distance_to(p.p) < 2.2:
-			return {"type":"drop", "key":"dr%d" % d.id, "label":"Abriendo suministros", "time":1.0, "drop":d, "prompt":"Mantén E: abrir suministros"}
+			return {"type":"drop", "key":"dr%d" % d.id, "label":"Abriendo suministros", "time":1.0, "drop":d, "prompt":"Mantén {use}: abrir suministros"}
 	if p.carry >= 0 and Map.STAGE.distance_to(p.p) < 2.8:
-		return {"type":"install", "key":"in%d" % p.carry, "label":"Instalando", "time":1.2, "prompt":"Mantén E: instalar %s en el escenario" % Data.PIECES[p.carry].name}
+		return {"type":"install", "key":"in%d" % p.carry, "label":"Instalando", "time":1.2, "prompt":"Mantén {use}: instalar %s en el escenario" % Data.PIECES[p.carry].name}
 	if p.carry < 0:
 		for i in pieces.size():
 			var pc:Dictionary = pieces[i]
 			if (pc.state == 1 or pc.state == 3) and pc.p.distance_to(p.p) < 2.0:
-				return {"type":"carry", "key":"pc%d" % i, "label":"Cargando", "time":0.8, "piece":i, "prompt":"Mantén E: cargar con %s (irás más despacio)" % Data.PIECES[i].name}
+				return {"type":"carry", "key":"pc%d" % i, "label":"Cargando", "time":0.8, "piece":i, "prompt":"Mantén {use}: cargar con %s (irás más despacio)" % Data.PIECES[i].name}
 	if phase == P.PREP and not finale and installed_pieces() == pieces.size() and Map.STAGE.distance_to(p.p) < 2.8:
-		return {"type":"ignite", "key":"ignite", "label":"Encendiendo la verbena", "time":2.0, "prompt":"Mantén E: ¡ENCENDER LA VERBENA! (empieza la noche final)"}
+		return {"type":"ignite", "key":"ignite", "label":"Encendiendo la verbena", "time":2.0, "prompt":"Mantén {use}: ¡ENCENDER LA VERBENA! (empieza la noche final)"}
 	for j in jobs:
 		if j.state != 1: continue
 		if j.kind == "busqueda" and j.p.distance_to(p.p) < 2.0:
-			return {"type":"job_search", "key":"js%d" % j.id, "label":"Buscando", "time":1.5, "job":j, "prompt":"Mantén E: rebuscar para el encargo"}
+			return {"type":"job_search", "key":"js%d" % j.id, "label":"Buscando", "time":1.5, "job":j, "prompt":"Mantén {use}: rebuscar para el encargo"}
 		if j.kind == "transporte" and j.carrier < 0 and p.cargo < 0 and p.carry < 0 and j.p.distance_to(p.p) < 2.0:
-			return {"type":"job_load", "key":"jl%d" % j.id, "label":"Cargando la caja", "time":0.8, "job":j, "prompt":"Mantén E: cargar la caja del encargo"}
+			return {"type":"job_load", "key":"jl%d" % j.id, "label":"Cargando la caja", "time":0.8, "job":j, "prompt":"Mantén {use}: cargar la caja del encargo"}
 		if j.kind == "transporte" and j.carrier == id and Map.PORCH.distance_to(p.p) < 2.6:
-			return {"type":"job_deliver", "key":"jd%d" % j.id, "label":"Entregando", "time":0.8, "job":j, "prompt":"Mantén E: entregar la caja"}
+			return {"type":"job_deliver", "key":"jd%d" % j.id, "label":"Entregando", "time":0.8, "job":j, "prompt":"Mantén {use}: entregar la caja"}
 		if j.kind == "relevo" and j.found and j.carrier < 0 and p.cargo < 0 and p.carry < 0 and j.p.distance_to(p.p) < 2.0:
-			return {"type":"job_load", "key":"jl%d" % j.id, "label":"Desenganchando el relevo", "time":1.0, "job":j, "prompt":"Mantén E: cargar con el relevo eléctrico"}
+			return {"type":"job_load", "key":"jl%d" % j.id, "label":"Desenganchando el relevo", "time":1.0, "job":j, "prompt":"Mantén {use}: cargar con el relevo eléctrico"}
 		if j.kind == "relevo" and j.carrier == id and Map.RELAY.distance_to(p.p) < 2.6:
 			var t := 1.5 if p.role == 0 else 5.0
-			return {"type":"job_deliver", "key":"jd%d" % j.id, "label":"Instalando el relevo", "time":t, "job":j, "prompt":"Mantén E: instalar el relevo en el cuadro (%s)" % ("rápido, eres ingeniera" if p.role == 0 else "lento: la ingeniera lo haría en 1,5 s")}
+			return {"type":"job_deliver", "key":"jd%d" % j.id, "label":"Instalando el relevo", "time":t, "job":j, "prompt":"Mantén {use}: instalar el relevo en el cuadro (%s)" % ("rápido, eres ingeniera" if p.role == 0 else "lento: la ingeniera lo haría en 1,5 s")}
 	for b in bundles:
 		if b.owner != id and b.p.distance_to(p.p) < 2.0:
 			var who:String = players[b.owner].name if players.has(b.owner) else "un vecino"
-			return {"type":"bundle", "key":"bu%d" % b.id, "label":"Recogiendo el lote", "time":0.6, "bundle":b, "prompt":"Mantén E: recoger el lote de %s" % who}
+			return {"type":"bundle", "key":"bu%d" % b.id, "label":"Recogiendo el lote", "time":0.6, "bundle":b, "prompt":"Mantén {use}: recoger el lote de %s" % who}
 	if phase == P.PREP and Map.BELL.distance_to(p.p) < 1.9:
 		var txt := "cancelar «listo»" if p.ready else "tocar la campana (listos para la noche)"
-		return {"type":"bell", "key":"bell", "label":"Tocando la campana", "time":0.35, "prompt":"Mantén E: " + txt}
+		return {"type":"bell", "key":"bell", "label":"Tocando la campana", "time":0.35, "prompt":"Mantén {use}: " + txt}
 	var best := -1
 	var best_d := 0.0
 	for i in loot.size():
@@ -1750,7 +1754,7 @@ func find_use_target(id:int, p:Dictionary) -> Dictionary:
 			best = i
 	if best >= 0:
 		var def:Dictionary = Data.LOOT[Map.LOOT[best].kind]
-		return {"type":"loot", "key":"lo%d" % best, "label":"Rebuscando", "time":def.time * (0.5 if p.role == 3 else 1.0), "index":best, "prompt":"Mantén E: rebuscar en %s" % def.name.to_lower()}
+		return {"type":"loot", "key":"lo%d" % best, "label":"Rebuscando", "time":def.time * (0.5 if p.role == 3 else 1.0), "index":best, "prompt":"Mantén {use}: rebuscar en %s" % def.name.to_lower()}
 	var near_cell := -1
 	var near_d := 2.0
 	var bench := -1
@@ -1763,20 +1767,20 @@ func find_use_target(id:int, p:Dictionary) -> Dictionary:
 			near_cell = cell
 	if near_cell >= 0:
 		var s:Dictionary = structures[near_cell]
-		return {"type":"repair", "what":"struct", "cell":near_cell, "at":nav.center(near_cell), "key":"st%d" % near_cell, "label":"Reparando", "prompt":"Mantén E: reparar %s (%d%%)" % [Data.STRUCTURES[s.k].name.to_lower(), int(100 * s.hp / s.max)]}
+		return {"type":"repair", "what":"struct", "cell":near_cell, "at":nav.center(near_cell), "key":"st%d" % near_cell, "label":"Reparando", "prompt":"Mantén {use}: reparar %s (%d%%)" % [Data.STRUCTURES[s.k].name.to_lower(), int(100 * s.hp / s.max)]}
 	if bench >= 0:
-		return {"type":"craft", "key":"cr%d" % bench, "label":"Fabricando traca", "time":1.5, "prompt":"Mantén E: fabricar traca (2 materiales)"}
+		return {"type":"craft", "key":"cr%d" % bench, "label":"Fabricando traca", "time":1.5, "prompt":"Mantén {use}: fabricar traca (2 materiales)"}
 	for i in sites.size():
 		if sites[i].claimed and sites[i].hp < sites[i].max and Map.SITES[i].beacon.distance_to(p.p) < 2.6:
-			return {"type":"repair", "what":"site", "site":i, "at":Map.SITES[i].beacon, "key":"si%d" % i, "label":"Reparando estandarte", "prompt":"Mantén E: reparar estandarte"}
+			return {"type":"repair", "what":"site", "site":i, "at":Map.SITES[i].beacon, "key":"si%d" % i, "label":"Reparando estandarte", "prompt":"Mantén {use}: reparar estandarte"}
 	if core < core_max and rect_distance(Map.BASE, p.p) < 1.6:
-		return {"type":"repair", "what":"core", "at":p.p, "key":"core", "label":"Reparando la casa", "prompt":"Mantén E: reparar la casa (%d%%)" % int(100 * core / core_max)}
+		return {"type":"repair", "what":"core", "at":p.p, "key":"core", "label":"Reparando la casa", "prompt":"Mantén {use}: reparar la casa (%d%%)" % int(100 * core / core_max)}
 	var hint := ""
 	for i in sites.size():
 		if not sites[i].claimed and Map.SITES[i].beacon.distance_to(p.p) < 3.2:
-			hint = "C: conquistar %s (%d materiales)" % [Data.SITES[i].name, claim_cost()]
-	if Map.BOARD.distance_to(p.p) < 2.2 and phase != P.NIGHT: hint = "E: ver el tablón de encargos"
-	if hint == "" and near_shop(p.p): hint = "T: abrir la tienda"
+			hint = "{claim}: conquistar %s (%d materiales)" % [Data.SITES[i].name, claim_cost()]
+	if Map.BOARD.distance_to(p.p) < 2.2 and phase != P.NIGHT: hint = "{use}: ver el tablón de encargos"
+	if hint == "" and near_shop(p.p): hint = "{shop}: abrir la tienda"
 	return {} if hint == "" else {"type":"hint", "key":"", "label":"", "prompt":hint}
 
 func scavenge(p:Dictionary, i:int):

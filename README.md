@@ -145,7 +145,7 @@ El juego usa el renderizador **Forward+**. Si tu tarjeta no admite Vulkan, Godot
 </td></tr>
 </table>
 
-> ⚙️ Todas las teclas se cambian en **Ajustes → Controles**. Allí también están la sensibilidad, los volúmenes, el tamaño de la interfaz y la accesibilidad: sacudidas, destellos, números de daño, **subtítulos de sonidos** (la campana de medianoche, «golpean la casa por el sur», el lamento de la Plañidera…) y **colores para daltonismo**, que cambian el rojo y el verde de salud, brechas y rabia por una paleta segura. Las brechas se distinguen además por su borde de pinchos y su «!!». La ayuda (`F1`) siempre muestra tus teclas.
+> ⚙️ Todas las teclas se cambian en **Ajustes → Controles**, y cada aviso en pantalla muestra la tecla que tú tienes asignada (también en partidas en red, aunque cada vecino use las suyas). Esc, F1, Tab y los números 1–9 están reservados. Allí también están la sensibilidad, los volúmenes, el tamaño de la interfaz y la accesibilidad: sacudidas, destellos, números de daño, **subtítulos de sonidos** (la campana de medianoche, «golpean la casa por el sur», el lamento de la Plañidera…) y **colores para daltonismo**, que cambian el rojo y el verde de salud, brechas y rabia por una paleta segura. Las brechas se distinguen además por su borde de pinchos y su «!!». La ayuda (`F1`) siempre muestra tus teclas.
 
 ---
 
@@ -471,6 +471,7 @@ godot --headless -s tests/match_test.gd     # 42 reglas de la simulación
 | `jobs_test.gd` · `decisions_test.gd` | Encargos, destinos de los vecinos y reglas opcionales. |
 | `profile_test.gd` · `checkpoint_test.gd` · `settings_test.gd` | Rangos, guardados y ajustes, incluida la recuperación de archivos a medias. |
 | `soak_test.gd` | Cuatro bots juegan varias noches con una semilla fija (`-- --semilla=N`) y se mide el coste de cada paso. |
+| `keys_test.gd` | Los avisos muestran la tecla asignada por cada jugador, las teclas reservadas no se pueden reasignar y ningún texto escribe una tecla a mano. |
 | `stuck_test.gd` | Guardianes y brotados no aparecen pegados a un coche ni se quedan andando contra él (30 semillas, con la fila de coches del Economato). |
 | `balance_test.gd` | Varias partidas completas con bots y semillas fijas: qué noche rompe la defensa y qué brotados dañan la casa. `-- --partidas=5 --jugadores=2` |
 | `network_test.gd` · `join_test.gd` | Anfitrión y clientes ENet reales; sala llena y versión distinta. |

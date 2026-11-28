@@ -8,16 +8,16 @@ const PHASE_NAMES = ["Preparación", "Noche", "Amanecer", "Fin"]
 # ---------------------------------------------------------------- roles
 const ROLES = [
 	{"name":"Ingeniera", "color":"f2a93b", "ability":"Remiendo exprés", "cd":28.0,
-		"desc":"Construye un 25% más barato, repara el doble y sus defensas aguantan más. Q repara lo cercano.",
+		"desc":"Construye un 25% más barato, repara el doble y sus defensas aguantan más. {ability} repara lo cercano.",
 		"speed":1.0, "damage":1.0},
 	{"name":"Médico", "color":"6cc6b0", "ability":"Ola de tila", "cd":32.0,
-		"desc":"Cura sin gastar materiales y reanima el doble de rápido. Q cura y levanta a quien esté cerca.",
+		"desc":"Cura sin gastar materiales y reanima el doble de rápido. {ability} cura y levanta a quien esté cerca.",
 		"speed":1.0, "damage":1.0},
 	{"name":"Soldado", "color":"6f8fd8", "ability":"Traca final", "cd":30.0,
-		"desc":"+25% de daño, recarga rápida y más munición. Q dispara sin parar durante 6 segundos.",
+		"desc":"+25% de daño, recarga rápida y más munición. {ability} dispara sin parar durante 6 segundos.",
 		"speed":1.0, "damage":1.25},
 	{"name":"Exploradora", "color":"e46f7a", "ability":"Carrerilla", "cd":20.0,
-		"desc":"Corre más, rebusca el doble de rápido y encuentra más botín. Q acelera y protege 5 segundos.",
+		"desc":"Corre más, rebusca el doble de rápido y encuentra más botín. {ability} acelera y protege 5 segundos.",
 		"speed":1.18, "damage":1.0},
 ]
 const XP_LEVELS = [0, 30, 80, 160, 280, 450]
@@ -47,6 +47,18 @@ const WEAPONS = [
 		"range":5.2, "spread":0.5, "pellets":1, "pierce":99, "knock":0.05, "price":28, "ammo_price":5,
 		"up":[14,20], "req":4, "color":"ffb14a", "desc":"Chorro de chispas en cono que quema. Requiere la Gasolinera."},
 ]
+# Texts made by the simulation name keys as {action}; each screen swaps in its own binding,
+# because the host cannot know which keys every guest chose (see Settings.ACTIONS).
+const DEFAULT_KEYS = {"use":"E", "medkit":"H", "claim":"C", "shop":"T", "build":"B", "grenade":"F", "demolish":"X",
+	"ready":"N", "ability":"Q", "map":"M", "ping":"G", "reload":"R", "melee":"V", "roll":"Espacio", "sprint":"Mayús"}
+
+static func keyed(text:String, names:Dictionary = {}) -> String:
+	if not "{" in text: return text
+	for action in DEFAULT_KEYS:
+		var tag := "{%s}" % action
+		if tag in text: text = text.replace(tag, str(names.get(action, DEFAULT_KEYS[action])))
+	return text
+
 static func slots(guns:Dictionary) -> Array:
 	## Weapons in the order they were obtained: keys 1, 2, 3… select them in that order,
 	## whatever their place in the catalogue. Dictionaries keep insertion order in snapshots and saves.
@@ -111,7 +123,7 @@ const STRUCTURES = [
 	{"name":"Foco", "cost":4, "hp":[60.0,90.0], "up":[3], "block":true, "vault":false, "electric":true,
 		"desc":"Ilumina y deslumbra: los brotados bajo su luz van lentos y reciben más daño.", "key":"6"},
 	{"name":"Banco de taller", "cost":10, "hp":[120.0,180.0], "up":[8], "block":true, "vault":false, "electric":false,
-		"desc":"Repara las defensas cercanas poco a poco. Con E fabrica tracas.", "key":"7"},
+		"desc":"Repara las defensas cercanas poco a poco. Con {use} fabrica tracas.", "key":"7"},
 	{"name":"Mina de petardos", "cost":3, "hp":[1.0], "up":[], "block":false, "vault":true, "electric":false,
 		"desc":"Estalla al pisarla. Un solo uso.", "key":"8"},
 ]
@@ -145,7 +157,7 @@ const JOBS = {
 	"busqueda": {"name":"Búsqueda", "verb":"Busca", "desc":"Rebusca en el punto marcado"},
 	"transporte": {"name":"Transporte", "verb":"Trae", "desc":"Carga la caja marcada y llévala al porche"},
 	"defensa": {"name":"Defensa", "verb":"Aguanta", "desc":"Quédate en la zona marcada mientras llegan brotados"},
-	"relevo": {"name":"Relevo eléctrico", "verb":"Encuentra", "desc":"Un relevo perdido: la exploradora lo localiza con Q (o búscalo a pie) y la ingeniera lo instala rápido en el cuadro junto a la casa. Da corriente garantizada y torretas más rápidas"},
+	"relevo": {"name":"Relevo eléctrico", "verb":"Encuentra", "desc":"Un relevo perdido: la exploradora lo localiza con {ability} (o búscalo a pie) y la ingeniera lo instala rápido en el cuadro junto a la casa. Da corriente garantizada y torretas más rápidas"},
 }
 const JOB_DEFENSE_TIME := 25.0
 # Optional rule sets, chosen before the match, that change routes and construction.

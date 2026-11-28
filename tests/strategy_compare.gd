@@ -50,9 +50,8 @@ func bot(g, id:int, dt:float):
 
 func run(strategy:int, seed:int) -> Dictionary:
 	var g := Match.new()
-	g.rng.seed = seed
+	g.reseed(seed)
 	g.enemies.clear()
-	g.plan_day()
 	g.join(1, 2, "A")
 	g.join(2, 3, "B")
 	g.materials = 18

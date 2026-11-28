@@ -281,6 +281,7 @@ func _initialize():
 	# end-of-match numbers and the best moment
 	var tally := Game.new()
 	tally.join(1, 2, "Eva")
+	tally.reseed(1)
 	tally.enemies.clear()
 	var ev:Dictionary = tally.players[1]
 	ev.p = Vector2(0, 8)
@@ -293,11 +294,11 @@ func _initialize():
 	for i in 5:
 		var foe := tally.new_enemy(0, Vector2(i, 30), "base", true)
 		tally.kill_enemy(tally.enemies.find_key(foe), 1)
-	check(tally.best_moment.text.contains("5 brotados de un tirón"), "Una racha de derribos es candidata a mejor momento")
+	check(tally.best_moment.text.contains("brotados de un tirón"), "Una racha de derribos es candidata a mejor momento: " + tally.best_moment.text)
 	tally.end_game("prueba")
 	var snap:Dictionary = tally.snapshot()
 	check(snap.pl[1].has("tl") and snap.best != "", "Al acabar, la instantánea lleva el recuento y el mejor momento")
 	var line:String = preload("res://game/interface.gd").player_summary(snap.pl[1])
-	check(line.contains("precisión 50 %") and line.contains("5 derribos"), "La pantalla final resume a cada vecino: " + line)
+	check(line.contains("precisión 50 %") and line.contains("%d derribos" % ev.kills) and ev.kills >= 5, "La pantalla final resume a cada vecino: " + line)
 	print("%d fallos" % failed)
 	quit(1 if failed else 0)

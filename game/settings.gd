@@ -36,7 +36,7 @@ func load_file() -> bool:
 	if version < 2: values.numbers = false
 	for a in ACTIONS:
 		var code = cfg.get_value("teclas", a[0], a[2])
-		if code is int and code > 0: binds[a[0]] = code
+		if code is int and code > 0 and not reserved(code): binds[a[0]] = code
 	return true
 
 func save_file() -> bool:
@@ -70,9 +70,13 @@ func key_name(action:String) -> String:
 		KEY_ALT: return "Alt"
 	return OS.get_keycode_string(code)
 
+static func reserved(code:int) -> bool:
+	## Esc, F1 and Tab are fixed, and 1–9 choose a weapon or a defence: they cannot take another action.
+	return code in [KEY_ESCAPE, KEY_F1, KEY_TAB] or (code >= KEY_1 and code <= KEY_9)
+
 func rebind(action:String, code:int) -> String:
 	## Assign a key; if another action used it, the two swap. Returns the swapped action or "".
-	if code in [KEY_ESCAPE, KEY_F1] or not binds.has(action): return ""
+	if reserved(code) or not binds.has(action): return ""
 	var other := action_for(code)
 	if other != "" and other != action: binds[other] = binds[action]
 	binds[action] = code

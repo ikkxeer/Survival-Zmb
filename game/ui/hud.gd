@@ -85,6 +85,10 @@ func feed(state:Dictionary, id:int, loc:Dictionary, dt:float):
 	report_t = maxf(0.0, report_t - dt)
 	queue_redraw()
 
+func kt(text:String) -> String:
+	## Texts from the simulation say {use}, {medkit}…: show this player's own keys.
+	return Data.keyed(text, keys)
+
 func toast(msg:String, col:Color = S.SUN):
 	for x in toasts:
 		if x[0] == msg:
@@ -120,7 +124,7 @@ func draw_captions():
 		y -= 38
 
 func announce(title:String, sub:String, col:Color, life:float):
-	ann = {"title":title, "sub":sub, "col":col, "t":0.0, "life":life}
+	ann = {"title":title, "sub":sub, "col":col, "t":0.0, "life":life}    # keys filled in when drawn
 
 func report(lines:Array):
 	report_lines = lines
@@ -509,16 +513,17 @@ func draw_prompt():
 	var head:Vector2 = local.get("head", Vector2(size.x * 0.5, size.y * 0.55))
 	var y := head.y
 	if p.notice != "":
-		var w := S.text_width(p.notice, 17) + 28
+		var note := kt(p.notice)
+		var w := S.text_width(note, 17) + 28
 		var rect := Rect2(Vector2(head.x - w * 0.5, y - 34), Vector2(w, 32))
 		draw_style_box(S.card(S.SUN, 16, S.INK, 2, 3), rect)
-		S.text(self, rect.position + Vector2(14, 22), p.notice, 17, S.INK, "body", 900)
+		S.text(self, rect.position + Vector2(14, 22), note, 17, S.INK, "body", 900)
 		y -= 42
-	var pr:String = p.prompt if p.st == 0 else ""
+	var pr:String = kt(p.prompt) if p.st == 0 else ""
 	if pr == "" or local.get("build", -1) >= 0: return
 	var k := ""
 	var body := pr
-	var rx := RegEx.create_from_string("^(?:Mantén )?([A-ZÑ0-9]{1,6}): (.*)$")
+	var rx := RegEx.create_from_string("^(?:Mantén )?([^ :]{1,9}): (.*)$")
 	var m := rx.search(pr)
 	if m:
 		k = m.get_string(1)
@@ -596,7 +601,7 @@ func draw_toasts():
 	for i in range(toasts.size() - 1, -1, -1):
 		var item:Array = toasts[i]
 		var a := clampf(item[2], 0.0, 1.0)
-		var msg:String = item[0]
+		var msg:String = kt(item[0])
 		var w := minf(S.text_width(msg, 16) + 34, 560.0)
 		var rect := Rect2(Vector2(24, y - 34), Vector2(w, 32))
 		draw_style_box(S.card(Color(S.CARD, a), 16, Color(S.INK, a), 2, 3), rect)
@@ -606,6 +611,8 @@ func draw_toasts():
 
 func draw_announce():
 	if ann.is_empty(): return
+	var title:String = kt(ann.title)
+	var sub:String = kt(ann.sub)
 	var k:float = ann.t
 	var life:float = ann.life
 	var a := clampf(minf(k * 5.0, (life - k) * 2.0), 0.0, 1.0)
@@ -613,7 +620,7 @@ func draw_announce():
 	var c := Vector2(size.x * 0.5, size.y * 0.235)
 	draw_set_transform(c, sin(k * 2.0) * 0.01, Vector2(pop, pop))
 	var fs := 40
-	var w := S.text_width(ann.title, fs, "title", 600) + 90
+	var w := S.text_width(title, fs, "title", 600) + 90
 	var h := 64.0
 	var col:Color = ann.col
 	for side in [-1, 1]:
@@ -621,13 +628,13 @@ func draw_announce():
 		draw_colored_polygon(tail, Color(col.darkened(0.25), a))
 	var body := Rect2(Vector2(-w * 0.5, -h * 0.5), Vector2(w, h))
 	draw_style_box(S.card(Color(col, a), 14, Color(S.INK, a), 4, 6), body)
-	S.text(self, Vector2(-w * 0.5, 16), ann.title, fs, Color(1, 1, 1, a), "title", 600, HORIZONTAL_ALIGNMENT_CENTER, w, 10, Color(S.INK, a))
+	S.text(self, Vector2(-w * 0.5, 16), title, fs, Color(1, 1, 1, a), "title", 600, HORIZONTAL_ALIGNMENT_CENTER, w, 10, Color(S.INK, a))
 	S.bunting(self, Vector2(-w * 0.5 + 12, -h * 0.5 - 2), Vector2(w * 0.5 - 12, -h * 0.5 - 2), 10, 8, 14)
-	if ann.sub != "":
-		var sw := minf(S.text_width(ann.sub, 18) + 36, 760.0)
+	if sub != "":
+		var sw := minf(S.text_width(sub, 18) + 36, 760.0)
 		var sr := Rect2(Vector2(-sw * 0.5, h * 0.5 + 12), Vector2(sw, 34))
 		draw_style_box(S.card(Color(S.PAPER, a), 10, Color(S.INK, a), 2, 3), sr)
-		S.text(self, Vector2(-sw * 0.5, h * 0.5 + 35), ann.sub, 18, Color(S.INK, a), "body", 800, HORIZONTAL_ALIGNMENT_CENTER, sw)
+		S.text(self, Vector2(-sw * 0.5, h * 0.5 + 35), sub, 18, Color(S.INK, a), "body", 800, HORIZONTAL_ALIGNMENT_CENTER, sw)
 	draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
 
 func draw_report():

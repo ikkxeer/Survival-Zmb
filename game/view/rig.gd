@@ -357,6 +357,8 @@ func animate_hero(dt:float, t:float, vel:Vector2, aiming:bool, firing:bool, stat
 		head.rotation.x += 0.3 * tilt
 	# ---- weapon change
 	gun.scale = Vector3.ONE
+	if swap_t > 0.0 and firing and swap_mesh == null:
+		swap_t = 0.0    # shooting cuts the twirl short: the new weapon is already up
 	if swap_t > 0.0:
 		swap_t = maxf(0.0, swap_t - dt)
 		var k := 1.0 - swap_t / SWAP_TIME

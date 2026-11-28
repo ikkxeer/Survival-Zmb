@@ -280,7 +280,7 @@ func start(which:String, role:int, address:String, player_name:String):
 		for ip in IP.get_local_addresses():
 			if ip.count(".") == 3 and not ip.begins_with("127.") and not ip.begins_with("169.254"): ips.append(ip)
 		ui.say("Partida abierta en el puerto %d. Tus compañeros pueden unirse a: %s" % [PORT, ", ".join(ips) if ips.size() else "tu IP local"], Color("ffd166"))
-	ui.big("La última verbena", "Prepara la casa antes del anochecer. Rebusca, construye (B) y conquista (C).", Color("ffd166"), 5.0)
+	ui.big("La última verbena", "Prepara la casa antes del anochecer. Rebusca, construye ({build}) y conquista ({claim}).", Color("ffd166"), 5.0)
 
 func open_journal():
 	## Host-side session log (JSON lines) for playtests: routes, breaches, waits and dawns.
@@ -590,7 +590,7 @@ func key(code:int):
 func toggle_shop():
 	var me := my_state()
 	if not shop_open and (me.is_empty() or me.p.distance_to(Map.BASE_CENTER) > Map.SHOP_RADIUS):
-		ui.say("La tienda está junto a la casa de la verbena (T allí).", Color("ffd166"))
+		ui.say("La tienda está junto a la casa de la verbena ({shop} allí).", Color("ffd166"))
 		return
 	shop_open = not shop_open
 	ui.toggle_shop(shop_open)
@@ -1203,8 +1203,8 @@ func _process(dt:float):
 			var info = actors.struct_info.get(cell)
 			if info != null:
 				var def:Dictionary = Data.STRUCTURES[info[0]]
-				var up := "al máximo" if info[1] >= def.hp.size() - 1 else "F mejorar (%d mat.)" % def.up[info[1]]
-				hint = "Aquí hay %s de nivel %d · %s · X desmontar" % [def.name.to_lower(), info[1] + 1, up]
+				var up := "al máximo" if info[1] >= def.hp.size() - 1 else "%s mejorar (%d mat.)" % [ui.k("grenade"), def.up[info[1]]]
+				hint = "Aquí hay %s de nivel %d · %s · %s desmontar" % [def.name.to_lower(), info[1] + 1, up, ui.k("demolish")]
 				actors.show_ghost(-1, Vector3.ZERO, false)
 				if info[0] == Data.S_TURRET and build_kind == Data.S_TURRET:
 					hint = "Torreta %s · clic: apilar otra encima (%d mat.)" % [["simple", "doble", "triple"][info[1]], def.up[info[1]]] if info[1] < 2 else "Torreta triple · al máximo"

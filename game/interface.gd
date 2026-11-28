@@ -553,7 +553,7 @@ func sync_menu_modal():
 func refresh_profile():
 	## Role cards show the rank earned in previous matches and the perks it gives.
 	if profile == null: return
-	if prefs != null: role_desc.text = Data.ROLES[role].desc.replace("Q ",k("ability")+" ")
+	role_desc.text = kd(Data.ROLES[role].desc)
 	var goal:int = profile.next_goal(role)
 	role_rank.text = "Rango %d%s" % [profile.rank(role), "" if goal < 0 else " · %d/%d" % [profile.role_xp[role], goal]]
 	for i in role_cards.size():
@@ -572,7 +572,7 @@ func pick_role(i:int):
 	role = i
 	for j in role_cards.size(): role_cards[j].set_pressed_no_signal(j == i)
 	role_ability.text = Data.ROLES[i].ability
-	role_desc.text = Data.ROLES[i].desc.replace("Q ", k("ability") + " ") if prefs != null else Data.ROLES[i].desc
+	role_desc.text = kd(Data.ROLES[i].desc)
 	refresh_profile()
 
 func emit_launch(mode:String):
@@ -675,7 +675,9 @@ func refresh_binds():
 func capture_key(code:int) -> bool:
 	## While a binding is being edited, the next key goes to it (Esc cancels).
 	if waiting_bind == "": return false
-	if code != KEY_ESCAPE:
+	if code != KEY_ESCAPE and prefs.reserved(code):
+		say("Esa tecla está reservada: Esc, F1, Tab y los números 1–9 (armas y defensas)", St.CORAL)
+	elif code != KEY_ESCAPE:
 		var swapped:String = prefs.rebind(waiting_bind, code)
 		if swapped != "": say("«%s» pasa a %s" % [swapped, prefs.key_name(swapped)], St.SUN)
 	waiting_bind = ""
@@ -684,7 +686,13 @@ func capture_key(code:int) -> bool:
 	return true
 
 func k(action:String) -> String:
-	return prefs.key_name(action) if prefs != null else "?"
+	return prefs.key_name(action) if prefs != null else str(Data.DEFAULT_KEYS.get(action, "?"))
+
+func kd(text:String) -> String:
+	## Texts written with {action} tags, shown with this player's keys.
+	var names := {}
+	for action in Data.DEFAULT_KEYS: names[action] = k(action)
+	return Data.keyed(text, names)
 
 func row_with(parent:Control, text:String, ctl:Control):
 	var r := hbox(parent, 12)
@@ -773,6 +781,7 @@ func build_hud():
 	close.focus_mode = Control.FOCUS_NONE
 	board.visible = false
 
+var build_chips := []         # [label, action, pattern]: the build bar's key hints follow the bindings
 var build_icons := []          # 3D portraits of each defence, set by main
 var build_sel := -1
 var build_costs := []
@@ -824,12 +833,14 @@ func build_buildbar():
 	# controls row
 	var keys := hbox(col, 16)
 	keys.alignment = BoxContainer.ALIGNMENT_CENTER
-	for item in [["Clic", "colocar"], ["F", "mejorar"], ["9 · X", "desmontar"], ["1–8 · rueda", "elegir"], ["B · clic dcho.", "salir"]]:
+	build_chips.clear()
+	for item in [["", "Clic", "colocar"], ["grenade", "%s", "mejorar"], ["demolish", "9 · %s", "desmontar"], ["", "1–8 · rueda", "elegir"], ["build", "%s · clic dcho.", "salir"]]:
 		var chip := hbox(keys, 6)
 		var kp := panel(chip, St.CARD, 8, 6)
-		var kl := label(kp, item[0], 13, St.INK)
+		var kl := label(kp, item[1], 13, St.INK)
+		if item[0] != "": build_chips.append([kl, item[0], item[1]])
 		kl.add_theme_font_override("font", St.font("title", 600))
-		label(chip, item[1], 13, St.INK_SOFT)
+		label(chip, item[2], 13, St.INK_SOFT)
 	build_bar.visible = false
 
 func draw_build_card(c:Control, b:Button, i:int):
@@ -886,7 +897,7 @@ func refresh_build_bar(s:Dictionary, local:Dictionary):
 		return
 	var d:Dictionary = Data.STRUCTURES[sel]
 	build_title.text = d.name
-	build_info.text = d.desc
+	build_info.text = kd(d.desc)
 	var bits := ["Resistencia %d" % int(d.hp[0]), "%d nivel%s" % [d.hp.size(), "" if d.hp.size() == 1 else "es"]]
 	if d.block: bits.append("bloquea el paso")
 	if d.vault: bits.append("se puede saltar")
@@ -900,6 +911,7 @@ const SHOP_TABS = [["Armas", "gun"], ["Equipo", "medkit"], ["Barrio", "house"], 
 var gun_icons := []          # 3D portraits of each weapon, set by main
 var wallet := {"coins":0, "mat":0, "sale":false}
 var shop_wallet := Control.new()
+var shop_foot:Label
 
 func build_shop():
 	## A fairground stall: a striped awning with its sign, a wallet, four tabs and
@@ -966,7 +978,8 @@ func build_shop():
 	scroll.add_child(shop_list)
 	shop_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	shop_list.add_theme_constant_override("separation", 14)
-	var foot := label(col, "T o Esc para cerrar", 14, St.INK_SOFT)
+	shop_foot = label(col, "", 14, St.INK_SOFT)
+	var foot := shop_foot
 	foot.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	shop.visible = false
 
@@ -1198,7 +1211,7 @@ func site_card(grid:Control, i:int, claimed:bool):
 	var d := label(v, Data.SITES[i].bonus, 13, St.INK_SOFT)
 	d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	d.custom_minimum_size = Vector2(292, 36)
-	if not claimed: label(v, "Conquístala en su estandarte (C)", 13, Color("a3302a"))
+	if not claimed: label(v, "Conquístala en su estandarte (%s)" % k("claim"), 13, Color("a3302a"))
 
 func house_card(s:Dictionary, p:Dictionary, pr:Callable):
 	var lvl:int = s.clvl
@@ -1426,6 +1439,7 @@ func show_report(lines:Array):
 
 func toggle_shop(open:bool):
 	shop.visible = open
+	if shop_foot: shop_foot.text = "%s o Esc para cerrar" % k("shop")
 	if open: refresh_shop(true)
 
 func fmt_time(t:float) -> String:
@@ -1440,6 +1454,7 @@ func render(s:Dictionary, id:int, local:Dictionary, dt:float):
 	local["notes"] = notes_for(s, p)
 	if prefs != null:
 		for a in prefs.ACTIONS: canvas.keys[a[0]] = prefs.key_name(a[0])
+		for chip in build_chips: chip[0].text = chip[2] % k(chip[1])
 	canvas.indicators = mm_data.get("indicators", [])
 	canvas.feed(s, id, local, dt)
 	# build bar
@@ -1517,7 +1532,7 @@ func jobs_text(s:Dictionary, p:Dictionary) -> String:
 		if j[1] == "transporte" and j[9] >= 0: extra = " · de camino al porche"
 		if j[1] == "relevo":
 			if not j[12]:
-				lines.append("▢ Relevo eléctrico en algún lugar de %s · sin localizar (la exploradora lo encuentra con Q)" % j[11])
+				lines.append("▢ Relevo eléctrico en algún lugar de %s · sin localizar (la exploradora lo encuentra con %s)" % [j[11], k("ability")])
 				continue
 			extra = " · llévalo al cuadro de la casa" if j[9] >= 0 else " · localizado"
 		lines.append("▢ %s en %s · %d m%s" % [Data.JOBS[j[1]].name, j[11], d, extra])
@@ -1549,7 +1564,7 @@ func refresh_board(force:bool = true):
 		label(info, title, 19, St.INK if j[2] == "corto" else St.CORAL.darkened(0.3))
 		var d := roundi(p.p.distance_to(Vector2(j[3], j[4])))
 		if not j[12]: d = roundi(p.p.distance_to(Vector2(j[3], j[4])) / 10.0) * 10
-		var how:String = Data.JOBS[j[1]].desc + (" durante %d s" % int(Data.JOB_DEFENSE_TIME) if j[1] == "defensa" else "")
+		var how:String = kd(Data.JOBS[j[1]].desc) + (" durante %d s" % int(Data.JOB_DEFENSE_TIME) if j[1] == "defensa" else "")
 		var l := label(info, "%s. A %d m · riesgo %s · recompensa +%d materiales y +%d fichas para todos" % [how, d, j[10], j[6], j[7]], 14, St.INK_SOFT)
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		l.custom_minimum_size.x = 420
@@ -1592,7 +1607,7 @@ func goal_text(s:Dictionary) -> String:
 	for i in pcs.size():
 		if pcs[i][0] == 4: done += 1
 		else: missing.append(Data.SITES[Data.PIECES[i].site].name)
-	if done == pcs.size(): return "✦ Verbena lista: encendedla en el escenario (E)"
+	if done == pcs.size(): return "✦ Verbena lista: encendedla en el escenario (%s)" % k("use")
 	return "✦ Verbena %d/%d · piezas en %s" % [done, pcs.size(), ", ".join(missing)]
 
 func first_day_steps(s:Dictionary, p:Dictionary) -> Array:
