@@ -6,6 +6,7 @@ extends RefCounted
 const Map = preload("res://game/map.gd")
 const Data = preload("res://game/data.gd")
 const INF_D := 1 << 29
+const CAR_EDGE_COST := 8              # extra cost of a cell a car overlaps: paths do not brush past them
 const NB := 512                       # bucket ring for Dial's algorithm (max edge cost < NB)
 const DIRS = [Vector2i(1,0),Vector2i(-1,0),Vector2i(0,1),Vector2i(0,-1),Vector2i(1,1),Vector2i(1,-1),Vector2i(-1,1),Vector2i(-1,-1)]
 
@@ -133,7 +134,7 @@ func blocks(c:int, who:int) -> bool:
 
 func enter_cost(c:int, mode:int) -> int:
 	var k := skind[c]
-	if k < 0: return 0
+	if k < 0: return CAR_EDGE_COST if car_at.has(c) else 0    # paths keep away from the cars' flanks
 	var def:Dictionary = Data.STRUCTURES[k]
 	if mode == 1: return 14 if def.block else 4
 	if not def.block: return 24 if k == Data.S_WIRE else 0
@@ -235,6 +236,24 @@ func blocked_cell(p:Vector2, r:float, who:int) -> int:
 			var q := Vector2(clampf(p.x, x, x + 1), clampf(p.y, z, z + 1))
 			if q.distance_squared_to(p) < r * r: return c if c >= 0 else -2
 	return -1
+
+func static_block(p:Vector2, r:float) -> bool:
+	## True when a circle at p touches a car, a building or a prop (not player defences).
+	for x in range(floori(p.x - r), floori(p.x + r) + 1):
+		for z in range(floori(p.y - r), floori(p.y + r) + 1):
+			var c := cell_xz(x - OX, z - OZ)
+			if c < 0: return true
+			if car_at.has(c):
+				for i in car_at[c]:
+					if car_box_distance(i, p) < r: return true
+			if solid[c] == 1:
+				var q := Vector2(clampf(p.x, x, x + 1), clampf(p.y, z, z + 1))
+				if q.distance_squared_to(p) < r * r: return true
+	return false
+
+func clear_spot(p:Vector2, r:float, margin:float = 0.6) -> bool:
+	## Room to stand and to walk away: nothing static within r + margin, no structure underneath.
+	return not static_block(p, r + margin) and blocked_cell(p, r, 1) == -1
 
 func move(p:Vector2, delta:Vector2, r:float, who:int) -> Vector2:
 	## Axis-separated sliding movement.

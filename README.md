@@ -471,6 +471,7 @@ godot --headless -s tests/match_test.gd     # 42 reglas de la simulación
 | `jobs_test.gd` · `decisions_test.gd` | Encargos, destinos de los vecinos y reglas opcionales. |
 | `profile_test.gd` · `checkpoint_test.gd` · `settings_test.gd` | Rangos, guardados y ajustes, incluida la recuperación de archivos a medias. |
 | `soak_test.gd` | Cuatro bots juegan varias noches con una semilla fija (`-- --semilla=N`) y se mide el coste de cada paso. |
+| `stuck_test.gd` | Guardianes y brotados no aparecen pegados a un coche ni se quedan andando contra él (30 semillas, con la fila de coches del Economato). |
 | `balance_test.gd` | Varias partidas completas con bots y semillas fijas: qué noche rompe la defensa y qué brotados dañan la casa. `-- --partidas=5 --jugadores=2` |
 | `network_test.gd` · `join_test.gd` | Anfitrión y clientes ENet reales; sala llena y versión distinta. |
 | `run_session.py` | Tres noches en red con latencia simulada; compara el estado final en todos los procesos. |
