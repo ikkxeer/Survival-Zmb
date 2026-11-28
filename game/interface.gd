@@ -715,7 +715,7 @@ func refresh_help():
 	help_text.text = """De día rebusca materiales y fichas, rescata vecinos, conquista propiedades y prepara defensas alrededor de la casa de la verbena. De noche los brotados atacan por los frentes anunciados: aguanta hasta que no quede ninguno. Si cae la casa o todo el equipo, se acaba la fiesta.
 
 %s%s%s%s moverse · Ratón apuntar · Clic izquierdo disparar · %s voltereta · %s correr · Rueda acercar o alejar la cámara
-Arrastra con el botón derecho para girar la cámara · Clic derecho corto o %s sartenazo · %s recargar · 1–7 cambiar de arma
+Arrastra con el botón derecho para girar la cámara · Clic derecho corto o %s sartenazo · %s recargar · 1–7 cambiar de arma (en el orden de compra)
 %s (mantener) rebuscar, reparar, reanimar o liberar · %s habilidad del oficio · %s traca · %s botiquín · %s tienda en la casa
 %s construir (1–8 o rueda elige, clic coloca, %s mejora, %s desmonta) · %s conquistar · %s o Tab plano (clic en él para señalar)
 %s pedir apoyo en tu posición (también si has caído) · Clic central señalar el punto del cursor · %s listo para la noche · Esc pausa
@@ -1122,8 +1122,9 @@ func weapon_card(grid:Control, g:int, p:Dictionary, s:Dictionary, pr:Callable, s
 			var side := 190.0
 			c.draw_texture_rect(gun_icons[g], Rect2(Vector2(c.size.x * 0.5 - side * 0.5, c.size.y * 0.5 - side * 0.5), Vector2(side, side)), false, Color(1, 1, 1, 0.45 if locked else 1.0))
 		if owned: stars(c, Vector2(c.size.x - 16, 18), lvl)
-		if in_use: ribbon(c, Vector2(8, 8), "EN USO", St.MINT)
-		elif owned: ribbon(c, Vector2(8, 8), "TUYA", St.SKY)
+		var slot := Data.slots(p.guns).find(g) + 1
+		if in_use: ribbon(c, Vector2(8, 8), "EN USO · tecla %d" % slot, St.MINT)
+		elif owned: ribbon(c, Vector2(8, 8), "TUYA · tecla %d" % slot, St.SKY)
 		if locked:
 			c.draw_style_box(St.card(Color(St.INK, 0.35), 14, Color(0, 0, 0, 0), 0, 0), Rect2(Vector2.ZERO, c.size))
 			St.icon(c, "lock", c.size * 0.5 + Vector2(0, -10), 40)

@@ -346,46 +346,115 @@ func pan_mesh() -> ArrayMesh:
 	)
 
 func gun_mesh(g:int) -> ArrayMesh:
+	## Fairground toys turned weapons. They point along +z with the grip at the origin;
+	## the muzzle sits about 0.42 m ahead (Rig.muzzle_point).
 	return cached("gun%d" % g, func(k:Kit):
 		var c := C(Data.WEAPONS[g].color)
+		var wood := C("9a6a44")
+		var dark := C("3a3a48")
+		var brass := C("e9b949")
+		var cream := C("fff3e0")
+		var along := PI * 0.5
 		match g:
-			0:
-				k.box(Kit.at(0, 0, 0.05), Vector3(0.12, 0.16, 0.34), c, 0.05, 0.2)
-				k.box(Kit.rot(0, -0.12, -0.05, 0, -0.3), Vector3(0.1, 0.2, 0.1), C("8b5e3c"), 0.03)
-				k.cylinder(Kit.rot(0, 0.03, 0.3, 0, PI * 0.5), 0.05, 0.05, 0.2, C("e85d5d"), 10)
-				k.cylinder(Kit.rot(0, 0.03, 0.42, 0, PI * 0.5), 0.045, 0.055, 0.07, C("d9b07a"), 10)
-			1:
-				k.box(Kit.at(0, 0, -0.05), Vector3(0.12, 0.14, 0.4), C("8b5e3c"), 0.04)
-				k.cylinder(Kit.rot(0, 0.04, 0.35, 0, PI * 0.5), 0.07, 0.15, 0.5, c, 12)
-				k.cylinder(Kit.rot(0, 0.04, 0.6, 0, PI * 0.5), 0.17, 0.17, 0.04, C("f2c14e"), 12)
-			2:
-				k.box(Kit.at(0, 0, 0.1), Vector3(0.13, 0.17, 0.5), c, 0.05, 0.2)
-				k.cylinder(Kit.rot(0, -0.12, 0.08, 0, 0, PI * 0.5), 0.12, 0.12, 0.1, C("e85d5d"), 14)
-				k.cylinder(Kit.rot(0, 0.03, 0.45, 0, PI * 0.5), 0.04, 0.04, 0.22, C("3a3a48"), 8)
-			3:
-				k.box(Kit.at(0, 0, 0.12), Vector3(0.11, 0.15, 0.75), c, 0.04, 0.2)
-				k.box(Kit.rot(0, -0.04, -0.3, 0, 0.15), Vector3(0.1, 0.17, 0.3), C("8b5e3c"), 0.04)
-				k.box(Kit.at(0, -0.13, 0.12), Vector3(0.08, 0.18, 0.1), C("3a3a48"), 0.03)
-				k.cylinder(Kit.rot(0, 0.03, 0.6, 0, PI * 0.5), 0.035, 0.035, 0.3, C("3a3a48"), 8)
-			4:
-				k.box(Kit.at(0, 0, 0.15), Vector3(0.1, 0.14, 0.9), c, 0.04, 0.2)
-				k.cylinder(Kit.rot(0, 0.14, 0.15, 0, PI * 0.5), 0.05, 0.05, 0.36, C("2f2f38"), 10)
-				k.cylinder(Kit.rot(0, 0.14, 0.34, 0, PI * 0.5), 0.045, 0.045, 0.02, Kit.glow(C("8fd3ff")), 10)
-				k.cylinder(Kit.rot(0, 0.02, 0.75, 0, PI * 0.5), 0.03, 0.03, 0.4, C("3a3a48"), 8)
-			5:
-				k.cylinder(Kit.rot(0, 0.02, 0.2, 0, PI * 0.5), 0.13, 0.13, 0.75, c, 14)
-				k.cylinder(Kit.rot(0, 0.02, 0.58, 0, PI * 0.5), 0.15, 0.15, 0.06, C("2f2f38"), 14)
-				k.box(Kit.at(0, -0.16, 0.05), Vector3(0.08, 0.2, 0.1), C("2f2f38"), 0.03)
-			6:
-				k.box(Kit.at(0, 0, 0.1), Vector3(0.12, 0.16, 0.5), C("e85d5d"), 0.05)
-				k.cylinder(Kit.at(0, 0.0, -0.15), 0.12, 0.12, 0.35, c, 12)
-				k.cylinder(Kit.rot(0, 0.03, 0.45, 0, PI * 0.5), 0.05, 0.08, 0.25, C("3a3a48"), 10)
-				k.sphere(Kit.at(0, 0.03, 0.6), Vector3(0.05, 0.05, 0.05), Kit.glow(C("ffb14a")), 8, 4)
+			0:    # Lanzacorchos: a candy pistol that pops a cork on a string
+				k.box(Kit.at(0, 0.0, 0.06), Vector3(0.12, 0.15, 0.32), c, 0.05, 0.25, 2)
+				k.box(Kit.at(0, 0.085, 0.06), Vector3(0.07, 0.03, 0.26), c.lightened(0.25), 0.015)
+				k.box(Kit.rot(0, -0.13, -0.05, 0, -0.32), Vector3(0.1, 0.22, 0.12), wood, 0.035, 0.2)
+				for i in 3: k.box(Kit.rot(0.051, -0.08 - i * 0.05, -0.06 - i * 0.016, 0, -0.32), Vector3(0.012, 0.012, 0.08), wood.darkened(0.25), 0.004)
+				k.cylinder(Kit.rot(0, -0.06, 0.1, 0, 0, 0), 0.05, 0.05, 0.012, dark, 10)    # trigger guard
+				k.box(Kit.rot(0, -0.06, 0.08, 0, 0.3), Vector3(0.02, 0.06, 0.015), dark, 0.005)
+				k.cylinder(Kit.rot(0, 0.02, 0.28, 0, along), 0.048, 0.048, 0.18, C("e85d5d"), 12)
+				for z in [0.22, 0.33]: k.cylinder(Kit.rot(0, 0.02, z, 0, along), 0.055, 0.055, 0.02, cream, 12)
+				k.cylinder(Kit.rot(0, 0.02, 0.4, 0, along), 0.042, 0.052, 0.07, C("d9b07a"), 10)
+				k.box(Kit.rot(0, 0.09, -0.08, 0, 0.4), Vector3(0.03, 0.06, 0.04), dark, 0.01)       # hammer
+				k.sphere(Kit.at(0, 0.11, 0.17), Vector3(0.025, 0.025, 0.025), C("ffd166"), 8, 4)    # sight bead
+				k.cylinder(Kit.rot(0.045, -0.04, 0.36, 0, 0.0, 0.25), 0.005, 0.005, 0.1, cream, 4)    # the string
+			1:    # Trabuco de confeti: a blunderbuss with a brass bell full of confetti
+				k.box(Kit.rot(0, -0.05, -0.2, 0, 0.18), Vector3(0.1, 0.16, 0.34), wood, 0.05, 0.25, 2)
+				k.box(Kit.at(0, 0.0, 0.02), Vector3(0.12, 0.13, 0.22), wood.lightened(0.1), 0.04)
+				k.box(Kit.at(0, 0.035, 0.0), Vector3(0.13, 0.05, 0.12), brass, 0.02)                # lock plate
+				k.cylinder(Kit.rot(0, 0.04, 0.3, 0, along), 0.055, 0.075, 0.4, c, 14)
+				k.cylinder(Kit.rot(0, 0.04, 0.53, 0, along), 0.08, 0.17, 0.12, brass, 16)          # flared bell
+				k.cylinder(Kit.rot(0, 0.04, 0.595, 0, along), 0.17, 0.17, 0.015, brass.lightened(0.2), 16)
+				for z in [0.16, 0.34]: k.cylinder(Kit.rot(0, 0.04, z, 0, along), 0.08, 0.08, 0.025, brass, 14)
+				for i in 6:
+					var a := TAU * i / 6.0
+					k.sphere(Kit.at(cos(a) * 0.09, 0.04 + sin(a) * 0.09, 0.59), Vector3(0.022, 0.022, 0.012), C(["ff6b6b", "ffd166", "06d6a0", "4cc9f0", "f78fb3", "c59dff"][i]), 6, 3)
+				k.box(Kit.rot(0.07, 0.04, 0.12, 0.3, 0, 0.6), Vector3(0.02, 0.08, 0.05), C("ff6b6b"), 0.01)  # ribbon bow
+				k.box(Kit.rot(0.07, 0.04, 0.12, -0.3, 0, -0.6), Vector3(0.02, 0.08, 0.05), C("ff6b6b"), 0.01)
+			2:    # Metralleta de petardos: drum of firecrackers and a cooled barrel
+				k.box(Kit.at(0, 0.0, 0.1), Vector3(0.13, 0.15, 0.44), c, 0.04, 0.25, 2)
+				k.box(Kit.at(0, 0.1, 0.06), Vector3(0.05, 0.05, 0.22), dark, 0.015)                  # carry handle
+				for z in [-0.02, 0.15]: k.box(Kit.at(0, 0.07, z), Vector3(0.04, 0.06, 0.03), dark, 0.01)
+				k.box(Kit.rot(0, -0.13, -0.02, 0, -0.25), Vector3(0.09, 0.2, 0.1), dark, 0.03)
+				k.box(Kit.rot(0, -0.1, 0.25, 0, 0.15), Vector3(0.07, 0.14, 0.07), dark, 0.025)       # front grip
+				k.cylinder(Kit.rot(0, -0.12, 0.1, 0, 0, along), 0.12, 0.12, 0.11, C("e85d5d"), 16)  # drum
+				k.cylinder(Kit.rot(0, -0.12, 0.1, 0, 0, along), 0.125, 0.125, 0.03, C("ffd166"), 16)
+				for i in 5: k.cylinder(Kit.rot(0.06, -0.12 + cos(TAU * i / 5.0) * 0.07, 0.1 + sin(TAU * i / 5.0) * 0.07, 0, 0, along), 0.018, 0.018, 0.03, C("fff3e0"), 6)
+				k.cylinder(Kit.rot(0, 0.02, 0.43, 0, along), 0.05, 0.05, 0.16, dark.lightened(0.15), 10)
+				for z in [0.37, 0.41, 0.45, 0.49]: k.cylinder(Kit.rot(0, 0.02, z, 0, along), 0.058, 0.058, 0.015, dark, 10)
+				k.cylinder(Kit.rot(0, 0.02, 0.53, 0, along), 0.03, 0.03, 0.06, dark, 8)
+			3:    # Carabina de feria: the shooting-gallery rifle, with brass bands and a little scope
+				k.box(Kit.rot(0, -0.05, -0.26, 0, 0.12), Vector3(0.1, 0.16, 0.32), wood, 0.05, 0.25, 2)
+				k.box(Kit.at(0, 0.0, 0.05), Vector3(0.11, 0.14, 0.3), c, 0.04, 0.25)
+				k.box(Kit.at(0, -0.02, 0.3), Vector3(0.09, 0.1, 0.26), wood.lightened(0.08), 0.03)   # forend
+				k.box(Kit.at(0, -0.13, 0.08), Vector3(0.07, 0.16, 0.09), dark, 0.025)               # magazine
+				k.cylinder(Kit.rot(0, 0.03, 0.55, 0, along), 0.03, 0.03, 0.4, dark, 10)
+				for z in [0.2, 0.42]: k.cylinder(Kit.rot(0, 0.0, z, 0, along), 0.065, 0.065, 0.03, brass, 12)
+				k.cylinder(Kit.rot(0, 0.12, 0.08, 0, along), 0.032, 0.032, 0.2, dark, 10)           # scope
+				for z in [-0.03, 0.19]: k.cylinder(Kit.rot(0, 0.12, z, 0, along), 0.042, 0.038, 0.04, dark, 10)
+				k.cylinder(Kit.rot(0, 0.12, 0.215, 0, along), 0.028, 0.028, 0.012, Kit.glow(C("8fd3ff"), 0.6), 10)
+				k.box(Kit.at(0, 0.08, 0.08), Vector3(0.025, 0.04, 0.06), dark, 0.01)
+				k.box(Kit.rot(0, -0.08, 0.02, 0, 0.6), Vector3(0.02, 0.05, 0.015), dark, 0.005)    # trigger
+				k.sphere(Kit.at(0, 0.035, 0.76), Vector3(0.02, 0.02, 0.02), C("ffd166"), 8, 4)
+			4:    # Rifle de tómbola: long barrel, big scope, bipod and a lucky ticket
+				k.box(Kit.rot(0, -0.04, -0.28, 0, 0.1), Vector3(0.1, 0.17, 0.32), wood.darkened(0.1), 0.05, 0.25, 2)
+				k.box(Kit.at(0, 0.0, 0.08), Vector3(0.1, 0.13, 0.42), c, 0.04, 0.25)
+				k.box(Kit.at(0, 0.06, -0.3), Vector3(0.08, 0.06, 0.16), c.darkened(0.15), 0.03)     # cheek rest
+				k.cylinder(Kit.rot(0, 0.02, 0.58, 0, along), 0.028, 0.028, 0.62, dark, 10)
+				k.cylinder(Kit.rot(0, 0.02, 0.32, 0, along), 0.04, 0.04, 0.08, c.darkened(0.2), 10)
+				k.box(Kit.at(0, 0.02, 0.88), Vector3(0.07, 0.07, 0.07), dark, 0.015)                # muzzle brake
+				k.cylinder(Kit.rot(0, 0.15, 0.08, 0, along), 0.045, 0.045, 0.34, C("2f2f38"), 12)  # scope
+				k.cylinder(Kit.rot(0, 0.15, 0.27, 0, along), 0.045, 0.06, 0.06, C("2f2f38"), 12)
+				k.cylinder(Kit.rot(0, 0.15, 0.3, 0, along), 0.052, 0.052, 0.012, Kit.glow(C("8fd3ff")), 12)
+				for z in [0.0, 0.16]: k.box(Kit.at(0, 0.09, z), Vector3(0.03, 0.06, 0.03), dark, 0.01)
+				k.sphere(Kit.at(0.07, 0.04, -0.06), Vector3(0.025, 0.025, 0.025), brass, 8, 4)      # bolt knob
+				k.cylinder(Kit.rot(0.035, 0.04, -0.06, 0, 0, along), 0.008, 0.008, 0.07, brass, 6)
+				for sx in [-1.0, 1.0]: k.cylinder(Kit.rot(sx * 0.05, -0.12, 0.42, 0, 0.0, sx * 0.35), 0.01, 0.01, 0.22, dark, 6)   # bipod
+				k.box(Kit.rot(0.056, 0.0, 0.12, 0, 0, 0.0), Vector3(0.005, 0.07, 0.12), C("fff3e0"), 0.003)  # raffle ticket
+				k.box(Kit.at(0.059, 0.0, 0.12), Vector3(0.003, 0.02, 0.1), C("e85d5d"), 0.001)
+			5:    # Lanzatracas: a striped festival tube with a rocket peeking out
+				k.cylinder(Kit.rot(0, 0.03, 0.2, 0, along), 0.12, 0.12, 0.72, c, 16)
+				for z in [-0.05, 0.12, 0.29, 0.46]: k.cylinder(Kit.rot(0, 0.03, z, 0, along), 0.125, 0.125, 0.05, C("fff3e0"), 16)
+				k.cylinder(Kit.rot(0, 0.03, 0.57, 0, along), 0.14, 0.14, 0.05, dark, 16)
+				k.cylinder(Kit.rot(0, 0.03, -0.17, 0, along), 0.14, 0.11, 0.05, dark, 16)
+				k.cylinder(Kit.rot(0, 0.03, 0.6, 0, along), 0.07, 0.0, 0.12, C("e85d5d"), 12)     # rocket nose
+				k.box(Kit.rot(0, -0.16, 0.05, 0, -0.2), Vector3(0.08, 0.2, 0.09), dark, 0.03)
+				k.box(Kit.rot(0, -0.14, 0.28, 0, 0.1), Vector3(0.07, 0.16, 0.08), dark, 0.03)
+				k.box(Kit.at(0, 0.17, 0.25), Vector3(0.03, 0.06, 0.1), dark, 0.01)                 # sight
+				k.box(Kit.at(0, 0.21, 0.25), Vector3(0.06, 0.05, 0.015), C("ffd166"), 0.008)
+			6:    # Soplete de verbena: a gas tank on the side, a hose and a pilot flame
+				k.box(Kit.at(0, 0, 0.1), Vector3(0.12, 0.15, 0.46), C("e85d5d"), 0.05, 0.25, 2)
+				k.box(Kit.rot(0, -0.13, -0.02, 0, -0.25), Vector3(0.09, 0.2, 0.1), dark, 0.03)
+				k.cylinder(Kit.at(-0.13, 0.0, -0.08), 0.085, 0.085, 0.34, c, 14)                  # tank
+				k.sphere(Kit.at(-0.13, 0.17, -0.08), Vector3(0.085, 0.05, 0.085), c, 12, 6)
+				k.sphere(Kit.at(-0.13, -0.17, -0.08), Vector3(0.085, 0.05, 0.085), c, 12, 6)
+				k.cylinder(Kit.at(-0.13, 0.03, -0.08), 0.088, 0.088, 0.04, C("ffd166"), 14)
+				k.cylinder(Kit.at(-0.13, 0.25, -0.08), 0.02, 0.02, 0.06, dark, 8)                 # valve
+				k.cylinder(Kit.rot(-0.07, 0.1, 0.02, 0, 0, 1.0), 0.015, 0.015, 0.16, dark, 6)     # hose
+				k.cylinder(Kit.rot(0, 0.03, 0.43, 0, along), 0.04, 0.07, 0.22, dark, 12)          # nozzle
+				k.cylinder(Kit.rot(0, 0.03, 0.55, 0, along), 0.072, 0.072, 0.025, brass, 12)
+				k.sphere(Kit.at(0, 0.03, 0.6), Vector3(0.04, 0.04, 0.05), Kit.glow(C("ffb14a")), 8, 4)
+				k.sphere(Kit.at(0, 0.035, 0.635), Vector3(0.022, 0.022, 0.03), Kit.glow(C("fff0a0")), 6, 3)
 	)
 
 func set_gun(r:Rig, g:int):
 	if r.gun_kind == g: return
+	var first := r.gun_kind < 0 or r.gun.get_child_count() == 0
 	r.gun_kind = g
+	if not first:
+		r.start_swap(gun_mesh(g))
+		return
 	for c in r.gun.get_children(): c.queue_free()
 	var mi := MeshInstance3D.new()
 	mi.mesh = gun_mesh(g)
@@ -1314,6 +1383,10 @@ func rig_fx(name:String, pos:Vector3, r:Rig):
 		"roll":
 			fx.burst("dust", pos)
 			audio.play("whoosh", pos + Vector3(0, 1, 0), -6, randf_range(0.9, 1.1))
+		"swap":
+			if pos.distance_to(listener_pos) < 16.0:
+				audio.play("whoosh", pos + Vector3(0, 1, 0), -12, 1.5)
+				audio.play("reload", pos + Vector3(0, 1, 0), -8, 1.25)
 		"land":
 			fx.burst("dust", pos)
 			fx.burst("dust", pos + Vector3(0, 0, 0.3))

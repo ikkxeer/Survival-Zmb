@@ -47,6 +47,13 @@ const WEAPONS = [
 		"range":5.2, "spread":0.5, "pellets":1, "pierce":99, "knock":0.05, "price":28, "ammo_price":5,
 		"up":[14,20], "req":4, "color":"ffb14a", "desc":"Chorro de chispas en cono que quema. Requiere la Gasolinera."},
 ]
+static func slots(guns:Dictionary) -> Array:
+	## Weapons in the order they were obtained: keys 1, 2, 3… select them in that order,
+	## whatever their place in the catalogue. Dictionaries keep insertion order in snapshots and saves.
+	var out := []
+	for g in guns: out.append(int(g))
+	return out
+
 const MELEE = {"name":"Sartén", "dmg":34.0, "rate":0.5, "range":1.9, "arc":1.9, "knock":1.6}
 const GRENADE = {"dmg":120.0, "radius":2.9, "range":11.0, "price":4}
 const MEDKIT = {"heal":55.0, "price":6}

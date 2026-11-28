@@ -408,7 +408,7 @@ func act(id:int, action:String, args:Array = []):
 			if p.guns.has(g) and g != p.gun:
 				p.gun = g
 				p.rl = 0.0
-				p.cool = 0.25
+				p.cool = 0.3    # the new weapon is coming up (see Rig.start_swap)
 		"melee": melee(id, p)
 		"grenade":
 			if args.size() > 0 and args[0] is Vector2: throw_grenade(id, p, args[0])

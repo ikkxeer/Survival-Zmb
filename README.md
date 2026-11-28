@@ -114,7 +114,7 @@ El juego usa el renderizador **Forward+**. Si tu tarjeta no admite Vulkan, Godot
 | :-- | :--: |
 | Apuntar y disparar | 🖱 Ratón · clic izquierdo |
 | Sartenazo | `V` · clic derecho corto |
-| Recargar · cambiar de arma | `R` · `1`–`7` |
+| Recargar · cambiar de arma | `R` · `1`–`7` (en el orden en que las compraste) |
 | Habilidad del oficio | `Q` |
 | Traca · botiquín | `F` · `H` |
 
@@ -341,7 +341,7 @@ Cada una tiene **estandarte, ventaja y guardianes**: despéjalos de día antes d
 
 **🛍️ El puesto de la verbena** (`T` junto a la casa) tiene cuatro pestañas:
 
-- **Armas:** fichas con la foto 3D de cada arma, sus barras de daño, cadencia, alcance y cargador (con la mejora siguiente en claro), estrellas de nivel, y comprar, mejorar o rellenar munición.
+- **Armas:** fichas con la foto 3D de cada arma, sus barras de daño, cadencia, alcance y cargador (con la mejora siguiente en claro), estrellas de nivel, la tecla con que se elige, y comprar, mejorar o rellenar munición.
 - **Equipo:** botiquines, tracas y **lotes** para un compañero, con las casillas de cuántos llevas.
 - **Barrio:** reforzar la casa (con su foto, nivel y resistencia) y ver las propiedades con su estandarte.
 - **Vender:** recupera la mitad de lo invertido.
