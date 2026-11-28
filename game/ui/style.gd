@@ -154,6 +154,31 @@ static func icon(ci:CanvasItem, name:String, c:Vector2, s:float, tint:Color = Co
 			pts.append(pts[0])
 			ci.draw_polyline(pts, INK, maxf(1.0, s * 0.06), true)
 			ci.draw_circle(c + Vector2(0, 0.33) * s, s * 0.08, INK)
+		"lock":
+			ci.draw_arc(c + Vector2(0, -0.12) * s, s * 0.2, PI, TAU, 16, INK, maxf(2.0, s * 0.09), true)
+			ci.draw_style_box(card(SUN, int(s * 0.08), INK, maxi(1, int(s * 0.06)), 0), Rect2(c + Vector2(-0.32, -0.12) * s, Vector2(0.64, 0.5) * s))
+			ci.draw_circle(c + Vector2(0, 0.1) * s, s * 0.07, INK)
+			ci.draw_line(c + Vector2(0, 0.1) * s, c + Vector2(0, 0.24) * s, INK, maxf(1.5, s * 0.06), true)
+		"star":
+			var pts := PackedVector2Array()
+			for i in 10:
+				var a := -PI * 0.5 + TAU * i / 10.0
+				pts.append(c + Vector2(cos(a), sin(a)) * s * (0.46 if i % 2 == 0 else 0.2))
+			ci.draw_colored_polygon(pts, SUN * tint)
+			pts.append(pts[0])
+			ci.draw_polyline(pts, INK, maxf(1.0, s * 0.06), true)
+		"gift":
+			ci.draw_style_box(card(SKY * tint, int(s * 0.06), INK, maxi(1, int(s * 0.06)), 0), Rect2(c + Vector2(-0.36, -0.12) * s, Vector2(0.72, 0.5) * s))
+			ci.draw_style_box(card(SKY.lightened(0.25) * tint, int(s * 0.06), INK, maxi(1, int(s * 0.06)), 0), Rect2(c + Vector2(-0.42, -0.26) * s, Vector2(0.84, 0.16) * s))
+			ci.draw_rect(Rect2(c + Vector2(-0.07, -0.26) * s, Vector2(0.14, 0.64) * s), CORAL)
+			ci.draw_arc(c + Vector2(-0.13, -0.32) * s, s * 0.11, 0, TAU, 12, CORAL, maxf(1.5, s * 0.06), true)
+			ci.draw_arc(c + Vector2(0.13, -0.32) * s, s * 0.11, 0, TAU, 12, CORAL, maxf(1.5, s * 0.06), true)
+		"gun":
+			# a little fairground rifle seen from the side
+			ci.draw_style_box(card(WOOD, int(s * 0.06), INK, maxi(1, int(s * 0.05)), 0), Rect2(c + Vector2(-0.48, -0.02) * s, Vector2(0.3, 0.18) * s))
+			ci.draw_style_box(card(SKY, int(s * 0.05), INK, maxi(1, int(s * 0.05)), 0), Rect2(c + Vector2(-0.22, -0.1) * s, Vector2(0.46, 0.16) * s))
+			ci.draw_line(c + Vector2(0.22, -0.04) * s, c + Vector2(0.5, -0.04) * s, INK, maxf(2.0, s * 0.08), true)
+			ci.draw_line(c + Vector2(-0.02, 0.06) * s, c + Vector2(-0.06, 0.24) * s, INK, maxf(2.0, s * 0.08), true)
 		"heart":
 			var pts := PackedVector2Array()
 			for i in 24:
