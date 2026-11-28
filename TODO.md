@@ -21,6 +21,8 @@ Ideas para seguir mejorando el juego, ordenadas por lo que más aportaría. Esfu
 - [ ] 🟡 **Probar el tacto en tiempo real.** Jugar 20 minutos con ratón y teclado y anotar el retroceso, la apertura de la mira, la velocidad de la cámara y el paso de los personajes; ajustar las constantes de `main.gd` y `rig.gd`. Pendiente: requiere jugar a mano con ratón y teclado.
 - [x] 🟢 **Avisos de salida de brotados.** Cuando dos o más brotados salen de la tierra juntos fuera de cámara (también detrás), una marca «🌱 Brotan N» en el borde de la pantalla señala hacia ellos hasta 2,5 s después de que se levanten. Nota: como el resto de marcas del HUD, queda por debajo de la barra de construcción y de la nota del primer día si coincide con ellas.
 
+- [x] 🟢 **Brotados atascados contra los coches.** Los guardianes del Economato aparecían pegados a la fila de coches aparcados y algunos brotados se quedaban andando de frente contra un coche. Ahora nadie aparece a menos de ~0,6 m de un coche o una pared, los caminos evitan rozar los coches y quien tiene un coche o una pared justo delante lo rodea por un lado. Verificado en `tests/stuck_test.gd` (30 semillas: 0 apariciones pegadas y 0 atascos frente a 13 y 44 antes).
+
 ### 2 · Jugabilidad
 
 - [ ] 🔴 **Mando y Steam Deck.** Mover con el stick izquierdo y apuntar con el derecho (con ayuda a la puntería), menús navegables con cruceta y la barra de construcción en una rueda radial. Es lo que más abriría el juego a jugar en el sofá.

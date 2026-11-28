@@ -980,7 +980,7 @@ func spawn_guard(site:int):
 	var b:Vector2 = Map.SITES[site].beacon
 	for tries in 12:
 		var at := b + Vector2(rng.randf_range(-3.5, 3.5), rng.randf_range(-3.5, 3.5))
-		if nav.blocked_cell(at, 0.4, 1) == -1:
+		if nav.clear_spot(at, 0.4):
 			var e := new_enemy(0 if rng.randf() < 0.75 else 1, at, "base", false)
 			e.state = 2
 			e.guard = true
@@ -991,7 +991,11 @@ func front_point(front:int) -> Vector2:
 	var pts:Array = Map.FRONTS[front]
 	var base:Vector2 = pts[rng.randi_range(0, pts.size() - 1)]
 	var side := Vector2(base.y, base.x).normalized() if absf(base.x) > absf(base.y) else Vector2(1, 0)
-	return base + side * rng.randf_range(-1.4, 1.4)
+	var at := base + side * rng.randf_range(-1.4, 1.4)
+	for tries in 6:    # never rising pressed against a car or a wall
+		if nav.clear_spot(at, 0.45): return at
+		at = base + side * rng.randf_range(-1.4, 1.4)
+	return base
 
 func pick_goal() -> String:
 	var owned := []
@@ -1831,7 +1835,10 @@ func event_survivor():
 	survivors.append({"id":serial, "p":at, "kind":pick_survivor(), "state":0, "hp":70.0})
 	for i in 2:
 		var e := new_enemy(0, at + Vector2(rng.randf_range(-3, 3), rng.randf_range(-3, 3)), "base", false)
-		if nav.blocked_cell(e.p, e.r, 1) != -1: e.p = at
+		for tries in 6:
+			if nav.clear_spot(e.p, e.r): break
+			e.p = at + Vector2(rng.randf_range(-3, 3), rng.randf_range(-3, 3))
+		if not nav.clear_spot(e.p, e.r, 0.0): e.p = at
 		e.state = 2
 		e.guard = true
 		e.home = e.p
@@ -2139,7 +2146,9 @@ func tick_enemies(dt:float):
 			var min_d:float = e.r + o.r
 			var dd := rel.length()
 			if dd < min_d and dd > 0.001: sep += rel / dd * (min_d - dd) * 6.0
-		if dir != Vector2.ZERO: e.face = e.face.lerp(dir, minf(1.0, 8.0 * dt)).normalized()
+		if dir != Vector2.ZERO:
+			dir = steer(e, dir, dt)
+			e.face = e.face.lerp(dir, minf(1.0, 8.0 * dt)).normalized()
 		var vel:Vector2 = dir * spd + sep.limit_length(3.0) + e.kv
 		var before:Vector2 = e.p
 		e.p = nav.move(e.p, vel * dt, minf(e.r * 0.9, 0.42), 2 if e.k == Data.CLIMBER else 1)
@@ -2152,13 +2161,33 @@ func tick_enemies(dt:float):
 				e.jams = e.get("jams", 0) + 1 if e.get("jam_cell", -1) == here else 1
 				e.jam_cell = here
 				var ahead := nav.next_cell(e.goal, e.mode, e.p) if e.jams >= 3 else -1
-				if ahead >= 0 and not (structures.has(ahead) and Data.STRUCTURES[structures[ahead].k].block):
+				if ahead >= 0 and not (structures.has(ahead) and Data.STRUCTURES[structures[ahead].k].block) and not nav.static_block(nav.center(ahead), minf(e.r * 0.9, 0.42)):
 					e.p = nav.center(ahead)    # wedged in a corner too narrow for its size: never hold the night hostage
 					e.jams = 0
 				else:
 					e.p = nav.move(e.p, dir * 0.3, 0.2, 2 if e.k == Data.CLIMBER else 1)
 		else:
 			e.stuck = 0.0
+
+func steer(e:Dictionary, dir:Vector2, dt:float) -> Vector2:
+	## A car or a wall right ahead: turn to one side and keep that side a moment, instead of
+	## walking straight into it. Defences are not avoided here: brotados attack those.
+	e.side_t = maxf(0.0, e.get("side_t", 0.0) - dt)
+	var r:float = minf(e.r * 0.9, 0.42)
+	var probe := r + 0.35
+	if not nav.static_block(e.p + dir * probe, r):
+		if e.side_t <= 0: e.side = 0
+		return dir
+	var side:int = e.get("side", 0)
+	var order := [side, -side] if side != 0 else ([1, -1] if (int(e.p.x * 7.0 + e.p.y * 3.0) & 1) == 0 else [-1, 1])
+	for turn in [0.55, 1.0, 1.45, 1.9]:
+		for sgn in order:
+			var d := dir.rotated(turn * sgn)
+			if not nav.static_block(e.p + d * probe, r):
+				e.side = sgn
+				e.side_t = 0.8
+				return d
+	return dir
 
 func goal_point(goal:String) -> Vector2:
 	if goal.begins_with("site"): return Map.SITES[int(goal.substr(4))].beacon
@@ -2244,7 +2273,7 @@ func boss_logic(e:Dictionary, dt:float):
 		var n := 2 if party() <= 2 else 3
 		for i in n:
 			var at:Vector2 = e.p + Vector2.from_angle(TAU * i / float(n)) * 2.2
-			if nav.blocked_cell(at, 0.4, 1) == -1: rise(new_enemy(0, at, "base", true))
+			if nav.clear_spot(at, 0.4, 0.3): rise(new_enemy(0, at, "base", true))
 		emit("summon", [e.p.x, e.p.y])
 	e.slam -= dt
 	if e.slam <= 0 and e.wind <= 0:
