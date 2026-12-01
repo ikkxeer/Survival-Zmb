@@ -47,7 +47,7 @@ func run():
 	game.prefs = b
 	game.ui.prefs = b
 	game.ui.sync_settings()
-	check(game.ui.help_text.text.contains("Z traca") and game.ui.help_text.text.contains("Q pedir apoyo"), "La ayuda muestra las teclas elegidas")
+	check(game.ui.help_text.text.contains("Z traca") and game.ui.help_text.text.contains("Q señales"), "La ayuda muestra las teclas elegidas")
 	game.queue_free()
 	if backup.is_empty(): DirAccess.remove_absolute(ProjectSettings.globalize_path(Settings.PATH))
 	else:

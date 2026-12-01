@@ -1804,6 +1804,7 @@ func update(dt:float, t:float, s:Dictionary, local_pos:Vector3, local_aim:Vector
 		var reload_frac:float = 1.0 - p.rl / maxf(0.01, p.get("rlmax", 1.0)) if p.rl > 0 else 0.0
 		if p.dmg > r.last_flash + 0.05 and p.st == 0: r.hurt()
 		r.last_flash = p.dmg
+		r.dragging = p.get("drag", -1) >= 0
 		r.animate_hero(dt, t, r.ground_vel, aiming, p.fire, p.st, rolling, p.rl > 0, p.use and p.hold != "", reload_frac)
 		r.flashlight.light_energy = (2.2 if p.st == 0 else 0.0) * smoothstep(0.3, 0.9, night_amount)
 		r.label.visible = id != local_id

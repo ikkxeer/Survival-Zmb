@@ -102,14 +102,11 @@ func build_bank():
 	bank.explosion = wav(mix(lowpass(synth(1.1, func(t, i): return noise() * exp(-4.5 * t)), 0.12), synth(0.8, func(t, i): return sin(TAU * (60 - 30 * t) * t) * exp(-5 * t))))
 	bank.swing = wav(lowpass(synth(0.22, func(t, i): return noise() * sin(PI * t / 0.22) * 0.6), 0.2))
 	bank.clang = wav(synth(0.5, func(t, i): return (sin(TAU * 523 * t) + 0.6 * sin(TAU * 1247 * t) + 0.4 * sin(TAU * 2011 * t)) * 0.3 * exp(-9 * t)))
-	for v in 3:
-		var base:float = [95.0, 120.0, 75.0][v]
-		bank["groan%d" % v] = wav(lowpass(synth(0.8, func(t, i):
-			var f:float = base * (1.0 + 0.06 * sin(TAU * 5 * t) - 0.15 * t)
-			var s := 0.0
-			for h in range(1, 7): s += sin(TAU * f * h * t) / h * (1.4 if h == 3 or h == 4 else 0.7)
-			return s * 0.3 * sin(PI * minf(1.0, t / 0.8)) + noise() * 0.03
-		), 0.35))
+	# a voice for every kind of brotado, and a short scream when it lunges (see VOICES)
+	for k in VOICES.size():
+		var v:Array = VOICES[k]
+		bank["voice%d" % k] = wav(level(voice(v[0], v[1], v[2], v[3], v[4], v[5], v[6]), 0.15))
+		bank["scream%d" % k] = wav(level(voice(v[0] * 1.7, 0.34, 0.9, v[3] * 1.5, minf(1.0, v[4] + 0.25), v[5], v[6] + 0.2), 0.14))
 	var knocks := PackedFloat32Array()
 	for k in 3: knocks = mix(knocks, lowpass(synth(0.12, func(t, i): return (noise() * 0.6 + sin(TAU * 260 * t)) * exp(-35 * t)), 0.5), k * 0.14)
 	bank.build = wav(knocks)
@@ -173,6 +170,42 @@ func build_bank():
 		return (sin(TAU * f * t) * 0.5 + sin(TAU * f * 2.01 * t) * 0.18 + sin(TAU * f * 3.0 * t) * 0.08 + noise() * 0.05) * env * 0.7
 	), 0.5))
 	bank.toll = wav(synth(3.2, func(t, i): return (sin(TAU * 196 * t) + 0.5 * sin(TAU * 392.7 * t) * exp(-1.2 * t) + 0.35 * sin(TAU * 523 * t) * exp(-2.0 * t) + 0.25 * sin(TAU * 98 * t)) * 0.32 * exp(-1.1 * t) * minf(1.0, t * 150.0)))
+
+# Brotado voices: [pitch Hz, seconds, pitch slope, vibrato depth, rasp (noise), stutter Hz (0 none), brightness]
+const VOICES = [
+	[100.0, 0.85, -0.18, 0.06, 0.10, 0.0, 0.35],    # 0 Brotado: a tired, wet moan
+	[175.0, 0.45, -0.30, 0.10, 0.35, 11.0, 0.55],   # 1 Corredor: a breathless rasping pant
+	[58.0, 1.15, -0.10, 0.03, 0.08, 0.0, 0.2],      # 2 Cabezudo: a deep, slow bellow
+	[82.0, 0.55, -0.05, 0.02, 0.22, 6.0, 0.3],      # 3 Derribador: grunts, hm-hm, as it shoves
+	[230.0, 0.6, 0.10, 0.12, 0.18, 15.0, 0.7],      # 4 Trepador: chittering clicks
+	[118.0, 0.75, -0.12, 0.05, 0.15, 24.0, 0.4],    # 5 Escupidor: a bubbling gurgle
+	[260.0, 0.6, 0.25, 0.08, 0.45, 7.0, 0.8],       # 6 Petardero: a hissing giggle
+	[44.0, 1.6, -0.15, 0.04, 0.3, 0.0, 0.15],       # 7 Gigantón: a rumbling roar
+]
+
+func level(src:PackedFloat32Array, rms:float) -> PackedFloat32Array:
+	## Same loudness for every voice, without clipping.
+	var sum := 0.0
+	var peak := 0.0
+	for v in src:
+		sum += v * v
+		peak = maxf(peak, absf(v))
+	var now := sqrt(sum / maxf(1.0, src.size()))
+	if now <= 0.0: return src
+	return gain(src, minf(rms / now, 0.9 / maxf(peak, 0.001)))
+
+func voice(f0:float, length:float, slope:float, vib:float, rasp:float, stutter:float, bright:float) -> PackedFloat32Array:
+	## A throat: harmonics with two vowel-ish bumps, vibrato, breath noise and an optional stutter.
+	var lo := 0.2 + 0.25 * (1.0 - bright)
+	return lowpass(synth(length, func(t, i):
+		var u:float = t / length
+		var f:float = f0 * (1.0 + vib * sin(TAU * 5.5 * t) + slope * u)
+		var s := 0.0
+		for h in range(1, 9): s += sin(TAU * f * h * t) / h * (1.5 if h == 3 or h == 5 else (1.0 if h < 3 else 0.5 + bright))
+		var gate:float = 1.0 if stutter <= 0.0 else 0.35 + 0.65 * maxf(0.0, sin(TAU * stutter * t))
+		var env:float = minf(1.0, t * 14.0) * (1.0 - smoothstep(0.6, 1.0, u))
+		return (s * 0.26 * (1.0 - rasp * 0.6) + noise() * rasp * 0.5) * gate * env
+	), lo)
 
 func bank_arp(freqs:Array) -> PackedFloat32Array:
 	var out := PackedFloat32Array()

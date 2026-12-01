@@ -45,6 +45,7 @@ var fire_t := 0.0                # keeps the weapon raised for a moment after sh
 var hip_y := 0.0
 var shoulder_x := 0.36
 var gun_home := Vector3.ZERO
+var dragging := false            # pulling a fallen team-mate along by the collar
 var swap_t := 0.0                # weapon change: lower the old one, swap, raise the new one with a twirl
 var swap_mesh:Mesh = null
 const SWAP_TIME := 0.46
@@ -355,6 +356,11 @@ func animate_hero(dt:float, t:float, vel:Vector2, aiming:bool, firing:bool, stat
 		gun.rotation = Vector3(0.75 * tilt - 0.3 * rack, 0.2 * tilt, 0.55 * tilt)
 		arm_l.rotation = Vector3(lerpf(-1.05, -0.15, to_belt) - 0.25 * slap, 0, lerpf(0.45, 0.05, to_belt))
 		head.rotation.x += 0.3 * tilt
+	# ---- dragging a team-mate: lean into it, left hand back on their collar
+	if dragging and state == 0 and not rolling:
+		arm_l.rotation = Vector3(0.75 + sin(t * 9.0) * 0.08 * moving, 0, 0.35)
+		body.rotation.x += 0.24
+		head.rotation.x -= 0.12
 	# ---- weapon change
 	gun.scale = Vector3.ONE
 	if swap_t > 0.0 and firing and swap_mesh == null:

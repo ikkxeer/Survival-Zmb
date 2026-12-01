@@ -11,7 +11,7 @@ const ACTIONS = [
 	["reload", "Recargar", KEY_R], ["ability", "Habilidad", KEY_Q], ["grenade", "Traca", KEY_F],
 	["medkit", "Botiquín", KEY_H], ["melee", "Sartenazo", KEY_V], ["build", "Construir", KEY_B],
 	["shop", "Tienda", KEY_T], ["claim", "Conquistar", KEY_C], ["map", "Plano", KEY_M],
-	["ping", "Pedir apoyo", KEY_G], ["ready", "Listo / campana", KEY_N], ["demolish", "Desmontar", KEY_X],
+	["ping", "Señales (mantener: rueda)", KEY_G], ["ready", "Listo / campana", KEY_N], ["demolish", "Desmontar", KEY_X],
 ]
 
 var values := {

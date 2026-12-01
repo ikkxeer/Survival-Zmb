@@ -93,6 +93,9 @@ var journal_file:FileAccess
 var fireworks := 0.0
 var last_mid := 0
 var last_alert := ""
+var wheel := {"open":false, "t":0.0, "center":Vector2.ZERO}    # the quick-signal wheel while its key is held
+const WHEEL_TAP := 0.3       # a shorter press sends «¡Aquí!» straight away
+const WHEEL_DEAD := 26.0     # pixels the mouse must move to pick a slice
 var rise_marks := []        # [where, seconds left, how many]: groups clawing out of the ground
 var last_phase := -1
 var crosshair:ImageTexture
@@ -516,6 +519,9 @@ func right_click():
 
 func _unhandled_input(ev:InputEvent):
 	if mode == "" or state.is_empty(): return
+	if ev is InputEventKey and not ev.pressed and wheel.open and prefs.action_for(ev.physical_keycode) == "ping":
+		finish_wheel()
+		return
 	if ev is InputEventKey and ev.pressed and not ev.echo:
 		key(ev.physical_keycode)
 	if ev is InputEventMouseButton and ev.pressed:
@@ -558,7 +564,7 @@ func key(code:int):
 	var me := my_state()
 	if me.is_empty(): return
 	if act == "ping":
-		send_action("ping", [me.p])
+		wheel = {"open":true, "t":0.0, "center":get_viewport().get_mouse_position()}
 		return
 	if act == "use" and me.p.distance_to(Map.BOARD) < 2.2 and state.ph != P.NIGHT:
 		ui.toggle_board()
@@ -586,6 +592,38 @@ func key(code:int):
 		var order := Data.slots(me.guns)
 		var slot := code - KEY_1
 		if slot < order.size() and order[slot] != me.gun: send_action("switch", [order[slot]])
+
+func wheel_choice() -> int:
+	## Slice under the mouse: up «¡Aquí!», right «¡Peligro!», down munición, left la pieza; -1 in the middle.
+	var off:Vector2 = get_viewport().get_mouse_position() - wheel.center
+	if off.length() < WHEEL_DEAD: return -1
+	var a := fposmod(off.angle() + PI * 0.5 + PI * 0.25, TAU)
+	return int(a / (PI * 0.5)) % 4
+
+func finish_wheel():
+	var kind := wheel_choice()
+	var quick:bool = wheel.t < WHEEL_TAP
+	wheel = {"open":false, "t":0.0, "center":Vector2.ZERO}
+	if kind < 0:
+		if not quick: return    # held and let go in the middle: nothing sent
+		kind = 0
+	send_signal(kind)
+
+func send_signal(kind:int):
+	var me := my_state()
+	if me.is_empty(): return
+	var at:Vector2 = me.p
+	if kind == 1: at = cursor
+	if kind == 3:
+		at = cursor
+		var best := 1e9
+		for pc in state.get("pc", []):
+			if pc[0] == 1 or pc[0] == 3:
+				var spot := Vector2(pc[1], pc[2])
+				if spot.distance_to(me.p) < best:
+					best = spot.distance_to(me.p)
+					at = spot
+	send_action("ping", [at, kind])
 
 func toggle_shop():
 	var me := my_state()
@@ -672,7 +710,7 @@ func _physics_process(dt:float):
 		local_move(dt, me)
 		var mouse := get_viewport().get_mouse_position()
 		var over_ui := ui.shop.visible or (ui.map_panel.visible and not ui.map_closing) or ui.board.visible or paused or ui.build_bar.get_global_rect().has_point(mouse) and build_kind >= 0
-		if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and build_kind < 0 and not over_ui and not map_click: buttons |= 1
+		if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and build_kind < 0 and not over_ui and not map_click and not wheel.open: buttons |= 1
 		if prefs.pressed("use") and not shop_open: buttons |= 2
 		if roll_t > 0: buttons |= 4
 		if autopilot.has("buttons"): buttons = autopilot.buttons
@@ -718,6 +756,9 @@ func local_move(dt:float, me:Dictionary):
 	if me.fix != last_fix:
 		last_fix = me.fix
 		local_pos = me.p
+	if me.get("dragger", -1) >= 0:    # a team-mate is pulling you: you go where the host says
+		local_pos = me.p
+		return
 	if mode == "join" and local_pos.distance_to(me.p) > 4.0: local_pos = me.p
 	roll_cd -= dt
 	var dir := move_input()
@@ -892,12 +933,14 @@ func handle_event(type:String, d:Array, me:int):
 				fx.ring(z.position, Color("ff5a5a"), 2.6 * 2.0, 2.6 * 2.0, 0.7, true)
 				audio.play("fuse", z.position + Vector3(0, 1, 0), -2)
 		"swing":
-			if randf() < 0.25 and actors.horde.has(d[0]):
-				audio.play("groan%d" % randi_range(0, 2), actors.horde[d[0]].position + Vector3(0, 1.5, 0), -8, randf_range(0.9, 1.2))
+			# a short scream as it lunges, in its own voice
+			if randf() < 0.4 and actors.horde.has(d[0]):
+				var z:Node3D = actors.horde[d[0]]
+				audio.play("scream%d" % clampi(z.kind, 0, 7), z.position + Vector3(0, 1.5, 0), -6, randf_range(0.92, 1.1))
 		"slam_warn":
 			fx.ring(v3(d[0], d[1]), Color("ff5a5a"), 7.2, 7.2, 0.95, true)
 			ui.canvas.caption("Rugido del Gigantón: va a pisotear")
-			audio.play("groan2", v3(d[0], d[1], 2), 2, 0.6)
+			audio.play("voice7", v3(d[0], d[1], 2), 4, 0.9)
 		"slam":
 			fx.explosion(v3(d[0], d[1]), 3.6)
 			audio.play("explosion", v3(d[0], d[1], 1), 0, 0.7)
@@ -958,6 +1001,17 @@ func handle_event(type:String, d:Array, me:int):
 			else: audio.play("down", null, 0, 0.7)
 		"down":
 			audio.play("down", v3(d[0], d[1], 1), 0)
+		"perk":
+			# a weapon's last-level trick: sticky confetti, stunning firecrackers, leaping flames
+			match int(d[2]):
+				1: fx.burst("confetti", v3(d[0], d[1], 1.0))
+				2:
+					fx.burst("stars", v3(d[0], d[1], 1.6))
+					audio.play("pop", v3(d[0], d[1], 1), -10, 1.3)
+				6: fx.burst("sparks", v3(d[0], d[1], 0.8))
+		"drag":
+			fx.burst("dust", v3(d[0], d[1], 0.1))
+			audio.play("swing", v3(d[0], d[1], 1), -6, 0.7)
 		"revive":
 			fx.burst("heal", v3(d[0], d[1], 1.0))
 			fx.burst("stars", v3(d[0], d[1], 0.1))
@@ -992,10 +1046,17 @@ func handle_event(type:String, d:Array, me:int):
 		"throw": audio.play("swing", v3(d[0], d[1], 1), -4, 0.8)
 		"reload": if v3(d[0], d[1]).distance_to(v3(local_pos.x, local_pos.y)) < 3.0: audio.play("reload", v3(d[0], d[1], 1), -4)
 		"ping":
-			var col := Color(actors.SLOT_COLORS[state.pl[d[2]].slot % 4]) if state.pl.has(d[2]) else Color.WHITE
+			var kind:int = clampi(int(d[3]) if d.size() > 3 else 0, 0, Data.SIGNALS.size() - 1)
+			var sig:Dictionary = Data.SIGNALS[kind]
+			var col := Color(sig.color)
 			fx.ring(v3(d[0], d[1]), col, 0.3, 2.5, 1.2)
 			fx.ring(v3(d[0], d[1]), col, 2.0, 2.0, 5.0, true)
-			audio.play("click", null, 0, 0.6)
+			match kind:
+				1: audio.play("alarm", null, -6, 1.25)
+				2: audio.play("reload", null, -2, 0.8)
+				3: audio.play("coin", null, -4, 1.3)
+				_: audio.play("click", null, 0, 0.6)
+			if state.pl.has(d[2]) and int(d[2]) != my_id(): ui.say("%s: %s" % [state.pl[d[2]].name, sig.name], col)
 		"piece":
 			var b:Vector2 = Map.SITES[Data.PIECES[d[0]].site].beacon
 			fx.burst("stars", v3(b.x, b.y + 1.6, 0.1))
@@ -1164,7 +1225,8 @@ func _process(dt:float):
 		groan_t = randf_range(1.2, 3.5)
 		var keys := actors.horde.keys()
 		var z:Node3D = actors.horde[keys[randi() % keys.size()]]
-		if z.position.distance_to(cam_focus) < 18: audio.play("groan%d" % randi_range(0, 2), z.position + Vector3(0, 1.5, 0), -10, randf_range(0.85, 1.2))
+		if z.position.distance_to(cam_focus) < 18 and z.kind != 8:
+			audio.play("voice%d" % clampi(z.kind, 0, 7), z.position + Vector3(0, 1.5, 0), -10, randf_range(0.9, 1.12))
 	# post
 	if not p.is_empty():
 		screen_mat.set_shader_parameter("hurt", (1.0 if prefs.values.flashes else 0.4) * clampf(p.dmg * 2.0, 0.0, 0.6) + (0.25 if p.hp < p.hpmax * 0.3 and p.st == 0 else 0.0) * (0.5 + 0.5 * sin(age * 6.0)))
@@ -1234,6 +1296,10 @@ func _process(dt:float):
 	local.sectors = sectors
 	track_rises(s, dt)
 	ui.mm_data = {"yaw": camera.yaw, "me": local_pos if local_pos != Vector2.INF else Vector2.ZERO, "indicators": indicators(s, me)}
+	if wheel.open:
+		wheel.t += dt
+		if paused or shop_open or map_open or s.ph == P.OVER: wheel.open = false
+	local.wheel = {"sel":wheel_choice(), "center":wheel.center * ui_k, "t":wheel.t} if wheel.open else {}
 	ui.render(s, me, local, dt)
 	# a new breach or blows on the house: audible alarm above the music
 	var urgent := ""
@@ -1282,7 +1348,9 @@ func indicators(s:Dictionary, me:int) -> Array:
 		if q.ping == null: continue
 		var dist := roundi(Vector2(local_pos.x, local_pos.y).distance_to(q.ping)) if local_pos != Vector2.INF else 0
 		var col := Color("ff6b6b") if q.st != 0 else Color(actors.SLOT_COLORS[q.slot % 4])
-		add.call(v3(q.ping.x, q.ping.y, 1.7), col, "%s · %d m" % [Data.ROLES[q.role].name if id != me else "Tú", dist])
+		var sig:Dictionary = Data.SIGNALS[clampi(int(q.get("pk", 0)), 0, Data.SIGNALS.size() - 1)]
+		if q.st == 0: col = Color(sig.color)
+		add.call(v3(q.ping.x, q.ping.y, 1.7), col, "%s · %s · %d m" % [Data.ROLES[q.role].name if id != me else "Tú", sig.name, dist])
 	if s.w == 1 and s.ph == P.PREP and local_pos != Vector2.INF:
 		var near := -1
 		for i in Map.LOOT.size():

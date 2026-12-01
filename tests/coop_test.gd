@@ -85,10 +85,73 @@ func run():
 	sim.players[1].ping_left = 0.0
 	sim.hurt_player(sim.players[1], 999.0)
 	game._unhandled_input(key(KEY_G))
-	check(sim.players[1].ping == sim.players[1].p, "Los caídos piden rescate en su posición")
+	check(game.wheel.open, "Pulsar la tecla de señales abre la rueda")
+	var up := key(KEY_G)
+	up.pressed = false
+	game._unhandled_input(up)
+	check(sim.players[1].ping == sim.players[1].p and sim.players[1].ping_kind == 0, "Un toque corto envía «¡Aquí!»: los caídos piden rescate en su posición")
+	# the wheel: each direction is a message
+	var mouse:Vector2 = game.get_viewport().get_mouse_position()
+	var picks := []
+	for off in [Vector2(0, -60), Vector2(60, 0), Vector2(0, 60), Vector2(-60, 0), Vector2(5, 5)]:
+		game.wheel = {"open":true, "t":1.0, "center":mouse - off}
+		picks.append(game.wheel_choice())
+	check(picks == [0, 1, 2, 3, -1], "Arriba aquí, derecha peligro, abajo munición, izquierda la pieza, en el centro nada: %s" % str(picks))
+	game.wheel = {"open":true, "t":1.0, "center":mouse}
+	sim.players[1].ping_left = 0.0
+	var before = sim.players[1].ping
+	game.finish_wheel()
+	check(sim.players[1].ping_left <= 0.0 and not game.wheel.open, "Mantener y soltar en el centro no envía nada")
+	sim.revive(sim.players[1], 100.0)
+	var aim_at:Vector2 = sim.players[1].p + Vector2(4, 0)
+	game.cursor = aim_at
+	game.send_signal(1)
+	check(sim.players[1].ping_kind == 1 and sim.players[1].ping.distance_to(aim_at) < 0.01, "«¡Peligro!» marca el punto del cursor")
+	check(sim.snapshot().pl[1].pk == 1, "El tipo de señal llega a los demás en la instantánea")
 	game._unhandled_input(key(KEY_M))
 	check(not game.map_open, "El plano se cierra")
 	game.stop("")
 	check(not ui.map_panel.visible and game.state.is_empty(), "Salir limpia el plano y la partida")
+	# dragging a fallen team-mate to the house
+	var Game = load("res://game/match.gd")
+	var g = Game.new()
+	g.join(1, 2, "Ana")
+	g.join(2, 1, "Leo")
+	g.reseed(4)
+	g.enemies.clear()
+	var a:Dictionary = g.players[1]
+	var b:Dictionary = g.players[2]
+	a.p = Vector2(10, 12)
+	b.p = Vector2(10, 13)
+	g.hurt_player(b, 999.0)
+	g.tick(0.05)
+	check(Data.keyed(a.prompt, {"use":"E", "claim":"C"}).contains("C: arrastrarlo"), "Junto a un caído se ofrece arrastrarlo: " + Data.keyed(a.prompt))
+	g.act(1, "claim")
+	check(a.drag == 2 and b.dragger == 1, "La tecla de conquistar agarra al compañero caído")
+	check(is_equal_approx(g.player_speed(a), g.BASE_SPEED * Data.ROLES[2].speed * Data.DRAG_SPEED), "Quien arrastra va más despacio")
+	var bleed_before:float = b.bleed
+	var dt := 1.0 / 30.0
+	a.fire = true
+	var shots:int = a.tally.shots
+	for i in 30:
+		g.drive(1, a.p + Vector2(0.0, -2.5 * dt), Vector2(0, -1), 1)
+		g.drive(2, b.p + Vector2(3, 0), Vector2(0, 1), 0)
+		g.tick(dt)
+	check(a.tally.shots == shots, "Con las manos ocupadas no se dispara")
+	check(b.p.distance_to(a.p) < 1.2 and b.p.y < 13.0, "El caído se desliza detrás de quien lo arrastra y no puede escaparse")
+	check(bleed_before - b.bleed < 0.6, "Mientras lo arrastran se desangra más despacio")
+	var guard := 0
+	while b.st == 1 and guard < 30 * 30:
+		var to:Vector2 = Map.PORCH - a.p
+		var step:Vector2 = to.limit_length(g.player_speed(a) * dt)
+		g.drive(1, g.nav.move(a.p, step, g.PLAYER_R, 0), to, 0)
+		g.tick(dt)
+		guard += 1
+	check(b.st == 0 and a.drag == -1 and b.hp >= Data.DRAG_REVIVE_HP - 0.1, "Al llegar al porche se recompone solo")
+	g.hurt_player(b, 999.0)
+	b.p = a.p + Vector2(0.8, 0)
+	g.act(1, "claim")
+	g.act(1, "claim")
+	check(a.drag == -1 and b.dragger == -1, "Pulsar otra vez lo suelta")
 	print("%d fallos" % failed)
 	quit(1 if failed else 0)

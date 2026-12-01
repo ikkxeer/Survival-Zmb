@@ -66,6 +66,30 @@ static func slots(guns:Dictionary) -> Array:
 	for g in guns: out.append(int(g))
 	return out
 
+# What each weapon learns at its last level (3).
+const PERKS = [
+	["Corcho saltarín", "El corcho rebota a otro brotado cercano con el 60 % del daño."],
+	["Confeti pegajoso", "El confeti se pega: los alcanzados van un 45 % más lentos durante 1,6 s."],
+	["Petardos aturdidores", "Cada impacto tiene un 15 % de aturdir 0,6 s."],
+	["Bala de feria", "Atraviesa un brotado más."],
+	["Boleto premiado", "Un 35 % de críticos (dañan el doble)."],
+	["Traca en racimo", "Al estallar suelta tres petardos más pequeños alrededor."],
+	["Fuego que salta", "Los brotados en llamas prenden a los que tienen al lado."],
+]
+const RICOCHET_RANGE := 4.5
+const SLOW_TIME := 1.6
+const SLOW_SPEED := 0.55
+const STUN_CHANCE := 0.15
+const LUCKY_CRIT := 0.35
+
+# Quick team signals (hold the signal key for the wheel; a tap sends the first one).
+const SIGNALS = [
+	{"name":"¡Aquí!", "icon":"pin", "color":"4cc9f0"},
+	{"name":"¡Peligro!", "icon":"warning", "color":"ff6b6b"},
+	{"name":"Necesito munición", "icon":"ammo", "color":"ffd166"},
+	{"name":"Voy a por la pieza", "icon":"bulb", "color":"f78fb3"},
+]
+
 const MELEE = {"name":"Sartén", "dmg":34.0, "rate":0.5, "range":1.9, "arc":1.9, "knock":1.6}
 const GRENADE = {"dmg":120.0, "radius":2.9, "range":11.0, "price":4}
 const MEDKIT = {"heal":55.0, "price":6}
@@ -197,6 +221,12 @@ const SURVIVORS = [
 	{"name":"Cura", "desc":"Su campana alarga los respiros entre asaltos (+8 s)."},
 	{"name":"Feriante", "desc":"Rebaja la tienda un 20 %."},
 ]
+const DRAG_SPEED := 0.62     # speed while dragging a fallen team-mate
+const DRAG_BLEED := 0.5      # they bleed out at half the rate meanwhile
+const DRAG_REACH := 2.3
+const DRAG_ROPE := 0.85      # distance at which they slide along behind
+const DRAG_SAFE := 2.6       # metres from the porch where the house takes over
+const DRAG_REVIVE_HP := 50.0
 const BAKER_HEAL := 30.0
 const PRIEST_RESPITE := 8.0
 const FAIR_DISCOUNT := 0.8

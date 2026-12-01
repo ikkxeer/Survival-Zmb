@@ -300,5 +300,79 @@ func _initialize():
 	check(snap.pl[1].has("tl") and snap.best != "", "Al acabar, la instantánea lleva el recuento y el mejor momento")
 	var line:String = preload("res://game/interface.gd").player_summary(snap.pl[1])
 	check(line.contains("precisión 50 %") and line.contains("%d derribos" % ev.kills) and ev.kills >= 5, "La pantalla final resume a cada vecino: " + line)
+	# each weapon's trick at level 3
+	var pk := Game.new()
+	pk.join(1, 2, "Pau")
+	pk.reseed(2)
+	pk.enemies.clear()
+	var pa:Dictionary = pk.players[1]
+	pa.p = Vector2(0, 8)
+	pa.aim = Vector2(0, 1)
+	var foe := func(at:Vector2, kind:int = 0) -> int:
+		var made:Dictionary = pk.new_enemy(kind, at, "base", true)
+		made.hp = 5000.0
+		made.max = 5000.0
+		return pk.enemies.find_key(made)
+	var arm := func(g:int):
+		pa.guns[g] = 3
+		pa.gun = g
+		pa.mag[g] = 99
+		pa.res[g] = 99
+		pa.rl = 0.0
+	arm.call(0)
+	var a1:int = foe.call(Vector2(0, 11))
+	var a2:int = foe.call(Vector2(2.0, 12.5))
+	pk.build_buckets()
+	pk.fire(1, pa)
+	check(pk.enemies[a2].hp < 5000.0, "Lanzacorchos al máximo: el corcho rebota al brotado de al lado")
+	pk.enemies.clear()
+	arm.call(1)
+	var b1:int = foe.call(Vector2(0, 10))
+	pk.build_buckets()
+	pk.fire(1, pa)
+	check(pk.enemies[b1].get("slow", 0.0) > 0.0, "Trabuco al máximo: el confeti frena")
+	pk.enemies.clear()
+	var c1:int = foe.call(Vector2(0, 10))
+	var stunned := false
+	for i in 60:
+		pk.enemies[c1].stun = 0.0
+		pk.weapon_perk(2, c1, 1, Vector2(0, 10), 10.0)
+		if pk.enemies[c1].stun > 0.5: stunned = true
+	check(stunned, "Metralleta al máximo: los petardos aturden a veces")
+	pk.enemies.clear()
+	var row := []
+	for i in 4: row.append(foe.call(Vector2(0, 9.0 + i * 0.9)))
+	pa.guns[3] = 2
+	pa.gun = 3
+	pk.hitscan(1, pa.p, Vector2(0, 1), 16.0, 10.0, Data.WEAPONS[3].pierce, 0.0, 3, false)
+	var hit2 := row.filter(func(k): return pk.enemies[k].hp < 5000.0).size()
+	for k in row: pk.enemies[k].hp = 5000.0
+	pk.hitscan(1, pa.p, Vector2(0, 1), 16.0, 10.0, Data.WEAPONS[3].pierce + 1, 0.0, 3, true)
+	var hit3 := row.filter(func(k): return pk.enemies[k].hp < 5000.0).size()
+	check(hit3 == hit2 + 1, "Carabina al máximo: atraviesa un brotado más (%d → %d)" % [hit2, hit3])
+	pk.enemies.clear()
+	var d1:int = foe.call(Vector2(0, 12))
+	var crits := 0
+	for i in 400:
+		pk.events.clear()
+		pk.damage_enemy(d1, 1.0, 1, Vector2.ZERO, 0.0, true, Data.LUCKY_CRIT)
+		for got in pk.events: if got[2] == "hit" and got[6] == 1: crits += 1
+	check(crits > 100 and crits < 180, "Rifle al máximo: un 35 %% de críticos (%d de 400)" % crits)
+	pk.enemies.clear()
+	pk.events.clear()
+	pk.projectiles.append({"from":pa.p, "to":Vector2(0, 14), "t":1.0, "dur":0.5, "kind":2, "dmg":50.0, "r":2.6, "owner":1, "h":1.6, "cluster":true})
+	pk.tick_projectiles(0.01)
+	check(pk.events.filter(func(got): return got[2] == "boom").size() == 4, "Lanzatracas al máximo: la traca suelta tres petardos más")
+	pk.enemies.clear()
+	var f1:int = foe.call(Vector2(5, 14))
+	var f2:int = foe.call(Vector2(5.9, 14))
+	pk.enemies[f1].burn = 2.5
+	pk.enemies[f1].burner = 1
+	pk.enemies[f1].spread = true
+	pk.phase = Data.Phase.NIGHT
+	for i in 60:
+		pk.build_buckets()
+		pk.tick_enemies(1.0 / 30.0)
+	check(pk.enemies.has(f2) and pk.enemies[f2].burn > 0.0, "Soplete al máximo: el fuego salta al vecino")
 	print("%d fallos" % failed)
 	quit(1 if failed else 0)

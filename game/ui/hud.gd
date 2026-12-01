@@ -97,6 +97,32 @@ func toast(msg:String, col:Color = S.SUN):
 	toasts.append([msg, col, 5.0])
 	while toasts.size() > 3: toasts.pop_front()
 
+func draw_wheel():
+	## The quick-signal wheel around the mouse while its key is held.
+	var w:Dictionary = local.get("wheel", {})
+	if w.is_empty(): return
+	var c:Vector2 = w.center
+	var sel:int = w.sel
+	var k := smoothstep(0.0, 0.12, w.t)
+	var r := 118.0 * (0.7 + 0.3 * k)
+	draw_circle(c, r + 46, Color(S.INK, 0.35 * k))
+	var dirs := [Vector2(0, -1), Vector2(1, 0), Vector2(0, 1), Vector2(-1, 0)]
+	for i in Data.SIGNALS.size():
+		var sig:Dictionary = Data.SIGNALS[i]
+		var at:Vector2 = c + dirs[i] * r
+		var on := i == sel
+		var col := Color(sig.color)
+		draw_circle(at, 38 if on else 32, S.INK)
+		draw_circle(at, 34 if on else 28, col if on else S.CARD)
+		S.icon(self, sig.icon, at + Vector2(0, -1), 40 if on else 34)
+		var tw := S.text_width(sig.name, 15, "body", 900) + 18
+		var lr := Rect2(at + Vector2(-tw * 0.5, 40), Vector2(tw, 26))
+		draw_style_box(S.card(col.lightened(0.4) if on else S.PAPER, 12, S.INK, 2, 2), lr)
+		S.text(self, lr.position + Vector2(9, 19), sig.name, 15, S.INK, "body", 900)
+	draw_circle(c, 18, S.INK)
+	draw_circle(c, 14, S.CARD if sel < 0 else Color(Data.SIGNALS[sel].color))
+	S.text(self, c + Vector2(-60, -r - 60), "Suelta para enviar", 14, Color(1, 1, 1, k), "body", 900, HORIZONTAL_ALIGNMENT_CENTER, 120, 4, S.INK)
+
 func set_colorblind(on:bool):
 	ok_col = CB_OK if on else S.MINT
 	warn_col = CB_WARN if on else S.SUN
@@ -157,6 +183,7 @@ func _draw():
 	draw_report()
 	draw_announce()
 	draw_crosshair()
+	draw_wheel()
 
 # ------------------------------------------------------------------ crosshair
 func shot(amount:float):
@@ -519,7 +546,7 @@ func draw_prompt():
 		draw_style_box(S.card(S.SUN, 16, S.INK, 2, 3), rect)
 		S.text(self, rect.position + Vector2(14, 22), note, 17, S.INK, "body", 900)
 		y -= 42
-	var pr:String = kt(p.prompt) if p.st == 0 else ""
+	var pr:String = kt(p.prompt) if p.st == 0 and local.get("wheel", {}).is_empty() else ""
 	if pr == "" or local.get("build", -1) >= 0: return
 	var k := ""
 	var body := pr

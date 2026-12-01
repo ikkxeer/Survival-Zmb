@@ -173,6 +173,7 @@ func player_speed(p:Dictionary) -> float:
 	if p.role == 3 and p.buff > 0: s *= 1.45
 	if p.get("carry", -1) >= 0: s *= 0.8
 	if p.get("cargo", -1) >= 0: s *= 0.85
+	if p.get("drag", -1) >= 0: s *= Data.DRAG_SPEED
 	if p.st == 1: s = 0.9
 	return s
 
@@ -191,6 +192,7 @@ func join(id:int, role:int, name:String = "", rank:int = 1) -> bool:
 		"prompt": "", "ready": false, "melee": 0.0, "heal": 0.0, "acc": 0.0, "last": time, "fix": 0,
 		"ping": null, "ping_left": 0.0, "active": time, "last_p": Vector2.ZERO, "helped": 0, "carry": -1, "cargo": -1, "dmg": 0.0, "flame": 0.0, "cursor": Vector2.ZERO,
 		"tally": {"shots":0, "hits":0, "built":0, "freed":0, "revived":0}, "streak":0, "streak_t":-9.0,
+		"drag":-1, "dragger":-1,
 	}
 	players[id] = p
 	if pending.has(p.name):
@@ -309,8 +311,54 @@ func apply_rank(p:Dictionary, rank:int):
 		p.hp = p.hpmax
 
 func leave(id:int):
-	if players.has(id): drop_piece(players[id])
+	if players.has(id):
+		drop_piece(players[id])
+		release_drag(players[id])
+		var by:int = players[id].get("dragger", -1)
+		if players.has(by): release_drag(players[by])
 	if players.erase(id): emit("leave", [id])
+
+func start_drag(id:int, p:Dictionary) -> bool:
+	## Grab the closest fallen team-mate nobody is dragging yet.
+	if p.st != 0 or p.carry >= 0 or p.cargo >= 0: return false
+	var best := -1
+	var bd := Data.DRAG_REACH
+	for other in players:
+		var q:Dictionary = players[other]
+		if other == id or q.st != 1 or q.get("dragger", -1) >= 0: continue
+		var d:float = q.p.distance_to(p.p)
+		if d < bd:
+			bd = d
+			best = other
+	if best < 0: return false
+	p.drag = best
+	players[best].dragger = id
+	p.hkey = ""
+	p.ht = 0.0
+	emit("drag", [p.p.x, p.p.y])
+	say(p, "Arrastras a %s: llévalo al porche" % players[best].name)
+	return true
+
+func release_drag(p:Dictionary):
+	var other:int = p.get("drag", -1)
+	p.drag = -1
+	if players.has(other): players[other].dragger = -1
+
+func tick_drag(id:int, p:Dictionary, dt:float):
+	## The fallen team-mate slides along behind, and recovers once on the porch.
+	var q:Dictionary = players.get(p.drag, {})
+	if p.st != 0 or q.is_empty() or q.st != 1 or q.p.distance_to(p.p) > 3.0:
+		release_drag(p)
+		return
+	var behind:Vector2 = p.p + (q.p - p.p).normalized() * Data.DRAG_ROPE if q.p.distance_to(p.p) > 0.01 else p.p - p.aim * Data.DRAG_ROPE
+	q.p = nav.move(q.p, (behind - q.p).limit_length(8.0 * dt), PLAYER_R * 0.6, 0)
+	if q.p.distance_to(Map.PORCH) < Data.DRAG_SAFE or rect_distance(Map.BASE, q.p) < 0.9:
+		release_drag(p)
+		revive(q, Data.DRAG_REVIVE_HP)
+		give_xp(p, 12)
+		p.tally.revived += 1
+		moment(30 + night_alive() if phase == P.NIGHT else 20, "%s arrastró a %s hasta la casa%s" % [p.name, q.name, " en plena noche" if phase == P.NIGHT else ""])
+		announce("%s ha llevado a %s a la casa: se recompone" % [p.name, q.name])
 
 func drop_piece(p:Dictionary):
 	if p.cargo >= 0:
@@ -342,6 +390,10 @@ func drive(id:int, pos:Vector2, aim:Vector2, buttons:int):
 	p.use = buttons & 2 != 0
 	p.roll = buttons & 4 != 0 and p.st == 0
 	if p.st == 2: return
+	if p.get("dragger", -1) >= 0:
+		if pos.distance_to(p.p) > 0.3: p.fix += 1    # being dragged: the host moves you
+		p.last = time
+		return
 	var elapsed := maxf(time - p.last, 0.016)
 	var allowed := 12.5 * elapsed + 0.6
 	pos = pos.clamp(Map.BOUNDS.position, Map.BOUNDS.end)
@@ -393,7 +445,7 @@ func act(id:int, action:String, args:Array = []):
 		p.ready = not p.ready
 		return
 	if action == "ping":
-		mark(id, args[0] if args.size() > 0 else p.p)
+		mark(id, args[0] if args.size() > 0 else p.p, int(args[1]) if args.size() > 1 and (args[1] is int or args[1] is float) else 0)
 		return
 	if action == "medkit" and p.st == 1:
 		if p.med <= 0: return say(p, "No te quedan botiquines")
@@ -425,7 +477,10 @@ func act(id:int, action:String, args:Array = []):
 			if args.size() >= 1: upgrade(id, p, int(args[0]))
 		"demolish":
 			if args.size() >= 1: demolish(p, int(args[0]))
-		"claim": claim(p)
+		"claim":
+			# the same key drags a fallen team-mate (and lets go of them)
+			if p.get("drag", -1) >= 0: release_drag(p)
+			elif not start_drag(id, p): claim(p)
 		"buy_gun":
 			if args.size() >= 1: buy_gun(p, int(args[0]))
 		"up_gun":
@@ -459,15 +514,17 @@ func act(id:int, action:String, args:Array = []):
 		"job_abandon":
 			if args.size() > 0: job_abandon(p, int(args[0]))
 
-func mark(id:int, point) -> bool:
+func mark(id:int, point, kind:int = 0) -> bool:
 	## Team signal: lasts PING_DURATION, one every PING_INTERVAL. Fallen players mark where they lie.
+	## kind picks the quick message (Data.SIGNALS): here, danger, ammo, going for the piece.
 	if phase == P.OVER or not players.has(id): return false
 	if not (point is Vector2) or not (point as Vector2).is_finite(): return false
 	var p:Dictionary = players[id]
 	if p.ping_left > PING_DURATION - PING_INTERVAL: return false
 	p.ping = p.p if p.st != 0 else (point as Vector2).clamp(Map.BOUNDS.position, Map.BOUNDS.end)
+	p.ping_kind = clampi(kind, 0, Data.SIGNALS.size() - 1)
 	p.ping_left = PING_DURATION
-	emit("ping", [p.ping.x, p.ping.y, id])
+	emit("ping", [p.ping.x, p.ping.y, id, p.ping_kind])
 	return true
 
 static func sector_of(at:Vector2) -> int:
@@ -659,7 +716,8 @@ func up_gun(p:Dictionary, g:int):
 	p.coins -= cost
 	p.guns[g] = lvl + 1
 	emit("buy", [p.p.x, p.p.y])
-	say(p, "%s mejorado a nivel %d" % [Data.WEAPONS[g].name, lvl + 1])
+	if lvl + 1 >= 3: say(p, "%s al máximo: %s" % [Data.WEAPONS[g].name, Data.PERKS[g][0].to_lower()])
+	else: say(p, "%s mejorado a nivel %d" % [Data.WEAPONS[g].name, lvl + 1])
 
 func buy_ammo(p:Dictionary, g:int):
 	if not near_shop(p.p): return say(p, "La tienda está en la casa")
@@ -779,6 +837,7 @@ func fire(id:int, p:Dictionary):
 	if not frenzy:
 		p.mag[p.gun] -= 1
 		if p.mag[p.gun] <= 0: start_reload(p)    # the last round starts the reload at once
+	var maxed := lvl >= 3    # the weapon's own trick (Data.PERKS)
 	var dmg:float = w.dmg * (1.0 + 0.25 * (lvl - 1)) * Data.ROLES[p.role].damage
 	if p.role == 2: dmg *= role_level_bonus(p)
 	var origin:Vector2 = p.p + p.aim * 0.55
@@ -790,14 +849,14 @@ func fire(id:int, p:Dictionary):
 				var off := 0.0
 				if pellets > 1: off = (float(i) / (pellets - 1) - 0.5) * w.spread + rng.randf_range(-0.04, 0.04)
 				else: off = rng.randf_range(-0.5, 0.5) * w.spread
-				if hitscan(id, origin, p.aim.rotated(off), w.range, dmg, w.pierce, w.knock, p.gun): landed = true
+				if hitscan(id, origin, p.aim.rotated(off), w.range, dmg, w.pierce + (1 if maxed and p.gun == 3 else 0), w.knock, p.gun, maxed): landed = true
 			p.tally.shots += 1
 			if landed: p.tally.hits += 1
 		"lob":
 			var to:Vector2 = p.p + p.aim * w.range
 			var tgt:Vector2 = p.get("cursor", to)
 			if tgt.distance_to(p.p) < w.range: to = tgt
-			projectiles.append({"from":origin, "to":to, "t":0.0, "dur":0.55, "kind":2, "dmg":dmg, "r":2.6, "owner":id, "h":1.6})
+			projectiles.append({"from":origin, "to":to, "t":0.0, "dur":0.55, "kind":2, "dmg":dmg, "r":2.6, "owner":id, "h":1.6, "cluster":maxed})
 			emit("shot", [id, p.gun, origin.x, origin.y, to.x, to.y])
 		"flame":
 			var reach:float = w.range
@@ -808,13 +867,14 @@ func fire(id:int, p:Dictionary):
 				if rel.length() > reach + e.r or absf(p.aim.angle_to(rel)) > w.spread * 0.5: continue
 				e.burn = 2.5
 				e.burner = id
+				if maxed: e.spread = true
 				damage_enemy(key, dmg, id, rel.normalized(), w.knock, false)
 			p.flame -= w.rate
 			if p.flame <= 0:
 				p.flame = 0.12
 				emit("flame", [id, origin.x, origin.y, p.aim.x, p.aim.y])
 
-func hitscan(owner:int, origin:Vector2, dir:Vector2, reach:float, dmg:float, pierce:int, knock:float, gun:int) -> bool:
+func hitscan(owner:int, origin:Vector2, dir:Vector2, reach:float, dmg:float, pierce:int, knock:float, gun:int, maxed:bool = false) -> bool:
 	var length := nav.ray(origin, dir, reach)
 	var hits := []
 	for key in enemies:
@@ -827,17 +887,46 @@ func hitscan(owner:int, origin:Vector2, dir:Vector2, reach:float, dmg:float, pie
 	var end := origin + dir * length
 	var struck := 0
 	for i in mini(hits.size(), pierce + 1):
-		damage_enemy(hits[i][1], dmg * (1.0 - 0.15 * i), owner, dir, knock, true)
+		var key:int = hits[i][1]
+		var at:Vector2 = enemies[key].p if enemies.has(key) else origin
+		if maxed: weapon_perk(gun, key, owner, at, dmg)
+		damage_enemy(key, dmg * (1.0 - 0.15 * i), owner, dir, knock, true, Data.LUCKY_CRIT if maxed and gun == 4 else 0.08)
 		if i == pierce:
 			end = origin + dir * maxf(0.2, hits[i][0])
 			struck = 1
 	emit("shot", [owner, gun, origin.x, origin.y, end.x, end.y, struck])
 	return not hits.is_empty()
 
-func damage_enemy(key:int, dmg:float, owner:int, dir:Vector2 = Vector2.ZERO, knock:float = 0.0, can_crit:bool = false):
+func weapon_perk(gun:int, key:int, owner:int, at:Vector2, dmg:float):
+	## Last-level tricks that act on a hit (the rest live in fire(), explode() and the burn).
 	if not enemies.has(key): return
 	var e:Dictionary = enemies[key]
-	var crit := can_crit and owner > 0 and rng.randf() < 0.08
+	match gun:
+		0:    # the cork bounces on to the next brotado
+			var best := -1
+			var bd := Data.RICOCHET_RANGE
+			for other in near_enemies(at, Data.RICOCHET_RANGE):
+				if other == key or not enemies.has(other): continue
+				var d:float = enemies[other].p.distance_to(at)
+				if d < bd and nav.clear_line(at, enemies[other].p):
+					bd = d
+					best = other
+			if best >= 0:
+				var to:Vector2 = enemies[best].p
+				emit("shot", [owner, gun, at.x, at.y, to.x, to.y, 1])
+				damage_enemy(best, dmg * 0.6, owner, (to - at).normalized(), 0.2, false)
+		1:
+			e.slow = Data.SLOW_TIME
+			emit("perk", [at.x, at.y, gun])
+		2:
+			if e.k != Data.BOSS and rng.randf() < Data.STUN_CHANCE:
+				e.stun = maxf(e.stun, 0.6)
+				emit("perk", [at.x, at.y, gun])
+
+func damage_enemy(key:int, dmg:float, owner:int, dir:Vector2 = Vector2.ZERO, knock:float = 0.0, can_crit:bool = false, crit_chance:float = 0.08):
+	if not enemies.has(key): return
+	var e:Dictionary = enemies[key]
+	var crit := can_crit and owner > 0 and rng.randf() < crit_chance
 	if crit: dmg *= 2.0
 	if e.lit: dmg *= 1.25
 	e.hp -= dmg
@@ -1536,8 +1625,9 @@ func tick_players(dt:float):
 				log_line({"evento":"espera", "jugador":p.name, "segundos":snappedf(time - p.active, 0.1), "fase":Data.PHASE_NAMES[phase]})
 			p.active = time
 		p.last_p = p.p
+		if p.get("drag", -1) >= 0: tick_drag(id, p, dt)
 		if p.st == 1:
-			p.bleed -= dt
+			p.bleed -= dt * (Data.DRAG_BLEED if p.get("dragger", -1) >= 0 else 1.0)
 			p.prompt = "Has caído. Espera a un compañero%s" % (" o pulsa {medkit} para usar un botiquín" if p.med > 0 else "")
 			if p.bleed <= 0:
 				p.st = 2
@@ -1555,7 +1645,7 @@ func tick_players(dt:float):
 		if p.rl > 0:
 			p.rl -= dt
 			if p.rl <= 0: finish_reload(p)
-		elif p.fire and p.cool <= 0:
+		elif p.fire and p.cool <= 0 and p.get("drag", -1) < 0:    # both hands on a team-mate
 			fire(id, p)
 		interact(id, p, dt)
 
@@ -1697,12 +1787,14 @@ func pay_repair(p:Dictionary, amount:float) -> bool:
 	return true
 
 func find_use_target(id:int, p:Dictionary) -> Dictionary:
+	if p.get("drag", -1) >= 0 and players.has(p.drag):
+		return {"type":"hint", "key":"", "label":"", "prompt":"{claim}: soltar a %s · llévalo al porche y se recompone" % players[p.drag].name}
 	for other in players:
 		if other == id: continue
 		var q:Dictionary = players[other]
-		if q.st == 1 and q.p.distance_to(p.p) < 2.3:
+		if q.st == 1 and q.p.distance_to(p.p) < 2.3 and other != p.get("drag", -1):
 			var t := 2.5 * (0.45 if p.role == 1 else 1.0) * (0.7 if has_site(1) else 1.0)
-			return {"type":"revive", "key":"rv%d" % other, "label":"Reanimando a %s" % q.name, "time":t, "mate":q, "prompt":"Mantén {use}: reanimar a %s" % q.name}
+			return {"type":"revive", "key":"rv%d" % other, "label":"Reanimando a %s" % q.name, "time":t, "mate":q, "prompt":"Mantén {use}: reanimar a %s · {claim}: arrastrarlo" % q.name}
 	if p.role == 1:
 		for other in players:
 			var q:Dictionary = players[other]
@@ -2024,6 +2116,7 @@ func tick_enemies(dt:float):
 		var def:Dictionary = Data.ENEMIES[e.k]
 		e.flash = maxf(0, e.flash - dt)
 		e.stun = maxf(0, e.stun - dt)
+		if e.has("slow"): e.slow = maxf(0.0, e.slow - dt)
 		e.cd = maxf(-1.0, e.cd - dt)
 		e.atk = maxf(0, e.atk - dt)
 		e.kv = e.kv.move_toward(Vector2.ZERO, 22.0 * dt)
@@ -2032,6 +2125,13 @@ func tick_enemies(dt:float):
 			continue
 		if e.burn > 0:
 			e.burn -= dt
+			if e.get("spread", false) and rng.randf() < dt * 2.0:    # the flames leap to a neighbour
+				for other in near_enemies(e.p, 1.4):
+					if other != key and enemies.has(other) and enemies[other].burn <= 0:
+						enemies[other].burn = 2.0
+						enemies[other].burner = e.burner
+						emit("perk", [enemies[other].p.x, enemies[other].p.y, 6])
+						break
 			damage_enemy(key, 7.0 * dt, e.burner)
 			if not enemies.has(key): continue
 		e.lit = false
@@ -2125,6 +2225,7 @@ func tick_enemies(dt:float):
 		# --- move
 		var spd:float = e.speed * speed_mult
 		if e.rage > 0: spd *= Data.RAGE_SPEED
+		if e.get("slow", 0.0) > 0: spd *= Data.SLOW_SPEED
 		if e.stun > 0: spd = 0.0
 		if e.lit: spd *= 0.82
 		var cell := nav.cell_of(e.p)
@@ -2320,6 +2421,10 @@ func tick_projectiles(dt:float):
 				if s.state == 1 and s.p.distance_to(at) < pr.r: s.hp -= pr.dmg
 		else:
 			explode(at, pr.r, pr.dmg, pr.owner, false, 0.0)
+			if pr.get("cluster", false):    # three small firecrackers scatter around the blast
+				for k in 3:
+					var spot:Vector2 = at + Vector2.from_angle(TAU * k / 3.0 + rng.randf() * 0.6) * 1.9
+					explode(spot, 1.4, pr.dmg * 0.35, pr.owner, false, 0.0)
 
 func projectile_pos(pr:Dictionary) -> Vector3:
 	var f:float = clampf(pr.t / pr.dur, 0, 1)
@@ -2367,9 +2472,9 @@ func snapshot() -> Dictionary:
 		var p:Dictionary = players[id]
 		pl[id] = {"name":p.name, "role":p.role, "slot":p.slot, "p":p.p, "aim":p.aim, "hp":p.hp, "hpmax":p.hpmax, "st":p.st,
 			"bleed":p.bleed, "coins":p.coins, "xp":p.xp, "lvl":p.lvl, "gun":p.gun, "guns":p.guns, "mag":p.mag, "res":p.res,
-			"rl":p.rl, "rlmax":p.rlmax, "ab":p.ab, "buff":p.buff, "med":p.med, "tr":p.tr, "kills":p.kills, "helped":p.helped, "carry":p.carry, "cargo":p.cargo, "rank":p.get("rank", 1),
+			"rl":p.rl, "rlmax":p.rlmax, "ab":p.ab, "buff":p.buff, "med":p.med, "tr":p.tr, "kills":p.kills, "helped":p.helped, "carry":p.carry, "cargo":p.cargo, "rank":p.get("rank", 1), "drag":p.get("drag", -1), "dragger":p.get("dragger", -1),
 			"notice":p.notice if p.nt > 0 else "", "hold":p.hold, "hk":p.hkey, "ht":p.ht, "hm":p.hm, "prompt":p.prompt, "ready":p.ready,
-			"roll":p.roll, "fix":p.fix, "ping":p.ping, "ping_left":p.ping_left, "dmg":p.dmg, "fire":p.fire and p.rl <= 0, "use":p.use}
+			"roll":p.roll, "fix":p.fix, "ping":p.ping, "ping_left":p.ping_left, "pk":p.get("ping_kind", 0), "dmg":p.dmg, "fire":p.fire and p.rl <= 0, "use":p.use}
 		if phase == P.OVER: pl[id].tl = p.tally.duplicate()    # the end screen's numbers, only once
 	var si := []
 	for s in sites: si.append([s.claimed, s.hp, s.max])

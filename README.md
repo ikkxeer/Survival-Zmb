@@ -138,7 +138,7 @@ El juego usa el renderizador **Forward+**. Si tu tarjeta no admite Vulkan, Godot
 | :-- | :--: |
 | Plano del barrio | `M` · `Tab` |
 | Señalar un punto | Clic en el plano · clic central |
-| Pedir apoyo (también caído) | `G` |
+| Señales: toque «¡Aquí!», mantener para la rueda (también caído) | `G` |
 | Listo para la noche | `N` |
 | Ayuda · pausa | `F1` · `Esc` |
 
@@ -192,7 +192,7 @@ Llegan las recompensas de propiedades y vecinos, vuelven los caídos y se repone
 
 > 🏁 **Al terminar**, la pantalla final recuerda el **mejor momento** de la partida (el golpe final al Gigantón, una racha de derribos, la casa salvada por los pelos…) y lo que hizo cada vecino: derribos, precisión, defensas construidas, vecinos liberados, compañeros levantados y lotes preparados.
 
-> 💀 **Derrota.** Si cae la casa, la cámara se gira hacia ella y se ve cómo se derrumba pieza a pieza. También se pierde si cae todo el equipo. Un jugador caído aguanta 30 s: un compañero lo reanima manteniendo `E`, o él mismo con un botiquín.
+> 💀 **Derrota.** Si cae la casa, la cámara se gira hacia ella y se ve cómo se derrumba pieza a pieza. También se pierde si cae todo el equipo. Un jugador caído aguanta 30 s: un compañero lo reanima manteniendo `E`, o él mismo con un botiquín. También se le puede **arrastrar** (`C`) hasta el porche de la casa, donde se recompone solo; quien arrastra va más despacio y no dispara.
 
 <p align="center"><img src="media/derrumbe.jpg" alt="Secuencia del derrumbe de la casa de la verbena" width="85%"><br><sub>El derrumbe de la casa: las paredes se parten y caen hacia fuera, el tejado se dobla en V y queda una nube de polvo.</sub></p>
 
@@ -238,7 +238,7 @@ Todos pueden construir, reanimar y usar cualquier arma, pero cada oficio brilla 
 | 🔥 **Soplete de verbena** | Lanzallamas | 90 | 5 m | Quema en cono. Requiere la Gasolinera. |
 | 🍳 **Sartén** | Cuerpo a cuerpo | — | 1,9 m | Siempre a mano. |
 
-Cada arma se **mejora dos veces** en la tienda (+25 % de daño por nivel). Además hay **tracas** arrojadizas, **golpes críticos** y daño extra contra brotados deslumbrados por un foco.
+Cada arma se **mejora dos veces** en la tienda (+25 % de daño por nivel) y al nivel máximo aprende un **truco propio**: el corcho rebota, el confeti frena, los petardos aturden, la carabina atraviesa uno más, el rifle da más críticos, la traca se divide y el fuego del soplete salta al vecino. Además hay **tracas** arrojadizas, **golpes críticos** y daño extra contra brotados deslumbrados por un foco.
 
 #### 💫 Sensación al disparar
 

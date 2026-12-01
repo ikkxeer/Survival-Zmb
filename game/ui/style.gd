@@ -154,6 +154,23 @@ static func icon(ci:CanvasItem, name:String, c:Vector2, s:float, tint:Color = Co
 			pts.append(pts[0])
 			ci.draw_polyline(pts, INK, maxf(1.0, s * 0.06), true)
 			ci.draw_circle(c + Vector2(0, 0.33) * s, s * 0.08, INK)
+		"pin":
+			ci.draw_circle(c + Vector2(0, -0.12) * s, s * 0.28, INK)
+			ci.draw_colored_polygon(PackedVector2Array([c + Vector2(-0.2, -0.02) * s, c + Vector2(0.2, -0.02) * s, c + Vector2(0, 0.46) * s]), INK)
+			ci.draw_circle(c + Vector2(0, -0.12) * s, s * 0.22, SKY * tint)
+			ci.draw_circle(c + Vector2(0, -0.12) * s, s * 0.08, CARD)
+		"warning":
+			var tri := PackedVector2Array([c + Vector2(0, -0.44) * s, c + Vector2(0.44, 0.36) * s, c + Vector2(-0.44, 0.36) * s])
+			ci.draw_colored_polygon(tri, CORAL * tint)
+			tri.append(tri[0])
+			ci.draw_polyline(tri, INK, maxf(1.5, s * 0.07), true)
+			ci.draw_line(c + Vector2(0, -0.18) * s, c + Vector2(0, 0.1) * s, CARD, maxf(2.0, s * 0.1), true)
+			ci.draw_circle(c + Vector2(0, 0.22) * s, s * 0.055, CARD)
+		"ammo":
+			for i in 3:
+				var x := (i - 1) * 0.24
+				ci.draw_style_box(card(SUN * tint, int(s * 0.07), INK, maxi(1, int(s * 0.05)), 0), Rect2(c + Vector2(x - 0.09, -0.12) * s, Vector2(0.18, 0.5) * s))
+				ci.draw_circle(c + Vector2(x, -0.14) * s, s * 0.09, Color("e0a63a"))
 		"lock":
 			ci.draw_arc(c + Vector2(0, -0.12) * s, s * 0.2, PI, TAU, 16, INK, maxf(2.0, s * 0.09), true)
 			ci.draw_style_box(card(SUN, int(s * 0.08), INK, maxi(1, int(s * 0.06)), 0), Rect2(c + Vector2(-0.32, -0.12) * s, Vector2(0.64, 0.5) * s))

@@ -726,7 +726,7 @@ func refresh_help():
 Arrastra con el botón derecho para girar la cámara · Clic derecho corto o %s sartenazo · %s recargar · 1–7 cambiar de arma (en el orden de compra)
 %s (mantener) rebuscar, reparar, reanimar o liberar · %s habilidad del oficio · %s traca · %s botiquín · %s tienda en la casa
 %s construir (1–8 o rueda elige, clic coloca, %s mejora, %s desmonta) · %s conquistar · %s o Tab plano (clic en él para señalar)
-%s pedir apoyo en tu posición (también si has caído) · Clic central señalar el punto del cursor · %s listo para la noche · Esc pausa
+%s señales: un toque marca «¡Aquí!»; mantén y elige con el ratón «¡Peligro!», «Necesito munición» o «Voy a por la pieza» (también si has caído) · Clic central señalar el punto del cursor · %s listo para la noche · Esc pausa
 
 Materiales: compartidos por todo el equipo. Fichas: personales, para armas, mejoras y objetos.
 Cada propiedad conquistada aporta una ventaja al amanecer, pero los brotados también irán a por su estandarte.
@@ -1151,6 +1151,12 @@ func weapon_card(grid:Control, g:int, p:Dictionary, s:Dictionary, pr:Callable, s
 	d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	d.custom_minimum_size = Vector2(292, 36)
 	if not selling:
+		# the trick it learns at level 3, lit once it is unlocked
+		var perk:Array = Data.PERKS[g]
+		var pk := label(v, "★ Nivel 3 · %s: %s" % [perk[0], perk[1]], 12, Color("2a7a52") if owned and lvl >= 3 else Color(St.INK_SOFT, 0.75))
+		pk.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		pk.custom_minimum_size = Vector2(292, 32)
+		pk.add_theme_font_override("font", St.font("body", 900 if owned and lvl >= 3 else 750))
 		var stats := photo(v, 70, func(c:Control): weapon_stats(c, g, lvl, owned and lvl < 3))
 		stats.custom_minimum_size.x = 292
 	var row := hbox(v, 8)
@@ -1763,10 +1769,12 @@ func draw_map(c:Control, big:bool):
 		var q:Dictionary = s.pl[pid]
 		if q.ping == null: continue
 		var pm := world_to_map(c, q.ping, big, 0.2)
-		var col := CORAL if q.st != 0 else Color(SLOT_COLORS[q.slot % 4])
+		var sig:Dictionary = Data.SIGNALS[clampi(int(q.get("pk", 0)), 0, Data.SIGNALS.size() - 1)]
+		var col := CORAL if q.st != 0 else Color(sig.color)
 		var pr := 9.0 + 3.0 * sin(Time.get_ticks_msec() * 0.01)
 		c.draw_arc(pm, pr, 0, TAU, 20, St.INK, 5.0, true)
 		c.draw_arc(pm, pr, 0, TAU, 20, col, 2.5, true)
+		if big: St.icon(c, sig.icon if q.st == 0 else "warning", pm + Vector2(0, -22), 22)
 		c.draw_colored_polygon(PackedVector2Array([pm + Vector2(0, -4), pm + Vector2(4, 0), pm + Vector2(0, 4), pm + Vector2(-4, 0)]), col)
 	for pid in s.pl:
 		var q:Dictionary = s.pl[pid]

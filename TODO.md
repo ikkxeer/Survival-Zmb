@@ -26,7 +26,7 @@ Ideas para seguir mejorando el juego, ordenadas por lo que más aportaría. Esfu
 ### 2 · Jugabilidad
 
 - [ ] 🔴 **Mando y Steam Deck.** Mover con el stick izquierdo y apuntar con el derecho (con ayuda a la puntería), menús navegables con cruceta y la barra de construcción en una rueda radial. Es lo que más abriría el juego a jugar en el sofá.
-- [ ] 🟡 **Rueda de comunicación.** Sustituir el único «pedir apoyo» por cuatro mensajes rápidos: «¡aquí!», «peligro», «necesito munición» y «voy a por la pieza», cada uno con su icono y sonido.
+- [x] 🟡 **Rueda de comunicación.** Un toque de la tecla de señales (G) marca «¡Aquí!»; mantenerla abre una rueda alrededor del ratón con «¡Peligro!» (en el cursor), «Necesito munición» y «Voy a por la pieza» (la más cercana). Cada una con icono, color y sonido propios, en el mundo, en el plano y como aviso al equipo. Verificado en `coop_test`.
 - [ ] 🟡 **Nuevas defensas con personalidad:**
   - **Portón de feria:** barricada que los vecinos abren y cierran y los brotados no.
   - **Altavoz señuelo:** atrae a los brotados cercanos con música de verbena.
@@ -41,8 +41,8 @@ Ideas para seguir mejorando el juego, ordenadas por lo que más aportaría. Esfu
   - Una lluvia de semillas que hace brotar enemigos dentro del territorio.
   - Una procesión de cabezudos que cruza el barrio.
   - Un apagón parcial que deja a oscuras solo un lado de la casa.
-- [ ] 🟢 **Rescatar arrastrando.** Poder cargar con un compañero caído hacia la casa en lugar de solo reanimarlo en el sitio.
-- [ ] 🟡 **Armas con efectos propios** al llegar al nivel máximo: confeti que frena, corchos que rebotan, petardos que aturden.
+- [x] 🟢 **Rescatar arrastrando.** Junto a un caído, la tecla de conquistar (C) lo agarra: quien arrastra va al 62 % de velocidad y no dispara, el caído se desangra a la mitad y, al llegar al porche, se recompone con 50 de salud. La misma tecla lo suelta. Verificado en `coop_test`.
+- [x] 🟡 **Armas con efectos propios** al llegar al nivel máximo, uno por arma: el corcho rebota (60 %), el confeti frena (-45 % 1,6 s), los petardos aturden (15 %), la carabina atraviesa uno más, el rifle da un 35 % de críticos, la traca suelta tres petardos y el fuego salta al vecino. La tienda los anuncia en cada arma y se iluminan al conseguirlos. Verificado en `match_test`.
 
 ### 3 · Contenido y rejugabilidad
 
@@ -61,7 +61,7 @@ Ideas para seguir mejorando el juego, ordenadas por lo que más aportaría. Esfu
 - [x] 🟢 **Semilla fija de verdad.** `reseed()` olvidaba los encargos y los identificadores que `_init` había creado con semilla aleatoria, así que la misma semilla no siempre daba la misma partida (1 de cada 3–6 ejecuciones). Ahora es idéntica siempre; `strategy_compare` también la usa.
 - [ ] 🟡 **Reacciones más cómicas al morir:** sombreros, conos y setas que salen volando y rebotan.
 - [ ] 🟡 **Música que reacciona más:** un tema propio para la medianoche y otro para el Gigantón, y una capa de percusión que sube con las brechas.
-- [ ] 🟢 **Voces sintetizadas para los brotados.** Gruñidos distintos por tipo y un grito al lanzarse a atacar.
+- [x] 🟢 **Voces sintetizadas para los brotados.** Cada tipo tiene su voz (lamento, jadeo áspero, bramido grave, gruñidos a golpes, castañeteo, gárgaras, risita silbante y rugido del Gigantón) y un grito corto al lanzarse a atacar; todas con el mismo volumen.
 - [ ] 🟡 **Cámara al hombro opcional** para apuntar con más precisión en tercera persona.
 - [x] 🟢 **Pantalla de fin más rica.** Por vecino: derribos, precisión (disparos que aciertan a algún brotado), defensas construidas, vecinos liberados, compañeros levantados y lotes. Un «mejor momento» elige el más destacado: golpe final al Gigantón, racha de 4 o más derribos en 1,5 s, callar a la Plañidera, levantar a alguien rodeado, la casa salvada por debajo del 20 %, una pieza instalada o un rescate. Los datos viajan en la instantánea solo al acabar y se conservan en el punto de control. Verificado en `match_test`.
 
