@@ -39,6 +39,8 @@ func play(seed:int, players:int, nights:int) -> Dictionary:
 	var low := 1e9
 	var seen := 0
 	var downs := 0
+	var hatched := 0
+	var trodden := 0
 	var all_down := 0.0
 	var built:int = g.structures.size()
 	while g.wave <= nights and g.phase != Data.Phase.OVER and frames < 30 * 60 * 40:
@@ -51,6 +53,8 @@ func play(seed:int, players:int, nights:int) -> Dictionary:
 			if ev[0] <= seen: continue
 			seen = ev[0]
 			if ev[2] == "down": downs += 1
+			if ev[2] == "sprout_grow": hatched += 1
+			if ev[2] == "stomp": trodden += 1
 		for line in g.journal:
 			match line.evento:
 				"noche": night = {"noche":line.noche, "tipo":line.tipo, "brotados":line.brotados, "frentes":line.frentes.size()}
@@ -61,12 +65,15 @@ func play(seed:int, players:int, nights:int) -> Dictionary:
 						night["dano"] = line.dano_casa
 						night["cae"] = line.evento == "fin"
 						night["caidos"] = downs
+						night["brotes"] = "%d/%d" % [hatched, hatched + trodden]
 						night["sin_nadie"] = all_down
 						night["defensas"] = "%d→%d" % [built, g.structures.size()]
 						log.append(night)
 					night = {}
 					low = 1e9
 					downs = 0
+					hatched = 0
+					trodden = 0
 					all_down = 0.0
 					built = g.structures.size()
 		g.journal.clear()
@@ -82,8 +89,8 @@ func describe(n:Dictionary) -> String:
 	keys.sort_custom(func(a, b): return hits[a] > hits[b])
 	var parts := []
 	for k in keys.slice(0, 4): parts.append("%s %d" % [k, hits[k]])
-	return "noche %d %-17s %2d brotados %d frente(s)%s · casa mín %3d · %d caídas, %ds sin nadie en pie · defensas %s · %s%s" % [n.noche, n.tipo, n.brotados, n.frentes,
-		" +%d plañ." % n["plañideras"] if n.has("plañideras") else "", n.casa_min, n.caidos, int(n.sin_nadie), n.defensas, ", ".join(parts) if parts.size() else "sin daño", "  ← CAE" if n.cae else ""]
+	return "noche %d %-17s %2d brotados %d frente(s)%s · casa mín %3d · %d caídas, %ds sin nadie en pie · brotes nacidos %s · defensas %s · %s%s" % [n.noche, n.tipo, n.brotados, n.frentes,
+		" +%d plañ." % n["plañideras"] if n.has("plañideras") else "", n.casa_min, n.caidos, int(n.sin_nadie), n.get("brotes", "0/0"), n.defensas, ", ".join(parts) if parts.size() else "sin daño", "  ← CAE" if n.cae else ""]
 
 func _initialize():
 	var count := arg("partidas", 5)

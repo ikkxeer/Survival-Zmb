@@ -106,6 +106,12 @@ const ENEMIES = [
 	{"name":"Gigantón", "hp":2000.0, "speed":1.0, "dmg":34.0, "cd":2.2, "struct":4.0, "r":1.25, "coins":25, "xp":60, "from":5},
 	# Only at midnight, from the second night on: wails to send the brotados around her into a frenzy.
 	{"name":"Plañidera", "hp":170.0, "speed":1.7, "dmg":7.0, "cd":1.2, "struct":0.3, "r":0.42, "coins":8, "xp":10, "from":2},
+	# A pot for a helmet and its lid for a shield: almost nothing gets through from the front.
+	{"name":"Acorazado", "hp":150.0, "speed":1.35, "dmg":14.0, "cd":1.3, "struct":1.4, "r":0.48, "coins":4, "xp":7, "from":4},
+	# Keeps away from the neighbours and plants sprouts that grow into brotados if nobody treads on them.
+	{"name":"Sembradora", "hp":95.0, "speed":1.6, "dmg":8.0, "cd":1.2, "struct":0.6, "r":0.42, "coins":6, "xp":8, "from":5},
+	# Comes in swarms: tiny, quick, and one hit is enough.
+	{"name":"Semilla", "hp":9.0, "speed":3.9, "dmg":3.0, "cd":0.55, "struct":0.35, "r":0.22, "coins":0, "xp":1, "from":3},
 ]
 const BOSS := 7
 const CLIMBER := 4
@@ -113,6 +119,25 @@ const BREAKER := 3
 const SPITTER := 5
 const BOOMER := 6
 const WAILER := 8
+const ARMORED := 9
+const SOWER := 10
+const SEEDLING := 11
+const ARMOR_ARC := 0.42        # cosine of the half-angle the lid covers (about 65° each side)
+const ARMOR_BLOCK := 0.12      # share of the damage that gets through the lid
+const ARMOR_TURN := 2.2        # the Acorazado turns slowly: there is time to get round it
+const SOW_EVERY := 6.0         # seconds between sprouts
+const SPROUT_GROW := 9.0       # an untrodden sprout becomes a brotado after this long
+const SPROUT_MAX = [2, 3, 4, 4]   # sprouts one Sembradora keeps at once, by party size
+const SOWER_RING := Vector2(9.0, 12.0)    # she prowls this far from the house: outside the defences
+const SPROUT_STEP := 0.8       # treading this close squashes it
+const SOWER_SHY := 5.5         # the Sembradora backs off from neighbours closer than this
+const SWARM_SIZE = [4, 5, 6, 7]   # seedlings in a swarm, by party size
+# Shown the first time each newcomer turns up in a match.
+const INTROS = {
+	9: ["ACORAZADO", "Su tapa lo para todo por delante: rodéalo, atúrdelo o usa tracas"],
+	10: ["SEMBRADORA", "Planta brotes: písalos antes de que crezcan y derríbala, que huye"],
+	11: ["ENJAMBRE DE SEMILLAS", "Pequeñas y rápidas: caen de un golpe, que no te rodeen"],
+}
 const RISE_TIME := 1.7        # seconds a brotado spends clawing out of the ground
 const RISE_TIME_BOSS := 2.6
 const WAIL_EVERY := 8.0      # seconds between wails

@@ -33,10 +33,12 @@ Ideas para seguir mejorando el juego, ordenadas por lo que más aportaría. Esfu
   - **Charco de aceite:** los hace resbalar y arde con el soplete.
   - **Castillo de fuegos:** torreta de área de un solo uso para la noche final.
 - [ ] 🟡 **Plataformas y tejados.** Andamios de dos alturas para disparar desde arriba; los trepadores serían su respuesta natural.
-- [ ] 🟡 **Nuevos brotados:**
-  - **Acorazado** con una olla por casco: inmune por delante, hay que flanquearlo.
-  - **Sembradora:** planta brotes que crecen si no se pisan a tiempo.
-  - **Enjambre de semillas:** pequeños y rápidos, mueren de un golpe.
+- [x] 🟡 **Nuevos brotados.** Tres recién llegados, cada uno con su modelo, andar, voz, efectos, marcas en pantalla y en el plano, y un cartel que los presenta la primera vez que aparecen:
+  - **Acorazado** (desde la noche 4): olla por casco y tapa por escudo. Lo que le llega de frente (balas, sartén, fuego) solo hace un 12 % y suena a «clanc»; por los lados o la espalda, el daño entero. Gira despacio, así que se puede rodear. Las tracas y explosiones le dañan igual y, aturdido (bobina, petardos), baja la tapa.
+  - **Sembradora** (desde la noche 5): ronda la casa entre 9 y 12 m, fuera de las defensas, huye de los vecinos y planta un brote cada 6 s (2 a la vez en solitario, 3 en pareja, 4 en grupo). Un brote crece en 9 s y de él sale un brotado; pisarlo da una ficha, y también se revienta a sartenazos o con una traca. En pantalla aparece «🌱 Písalo» con la cuenta atrás y la noche no acaba mientras quede alguno.
+  - **Enjambre de semillas** (desde la noche 3): de 4 (en solitario) a 7 semillas que salen juntas, más rápidas que un corredor y con 9 de vida.
+  - Equilibrio con `balance_test` (8 partidas por tamaño): 2, 3 y 4 jugadores llegan 8/8 a la noche 9; en solitario 13 de 16 partidas llegan a la noche 6 y 7 a la 9, parecido a antes. La primera versión ponía a la sembradora dentro de las defensas y el enjambre de 7 aplastaba al jugador solo; se corrigieron. Reducir su frecuencia en grupos pequeños empeoraba el equilibrio (sustituyen a brotados más duros), así que no se hace. Los bots de prueba pisan brotes y tiran tracas al acorazado, como pide el juego.
+  - Verificado en `tests/brotados_test.gd` (frente, flancos, espalda, aturdido, tracas, giro lento, brotes que se pisan o crecen, huida, límite por grupo, fuera de las defensas, enjambre, noches de aparición, cartel único y cola de carteles).
 - [ ] 🟡 **Más momentos especiales como la medianoche:**
   - Una lluvia de semillas que hace brotar enemigos dentro del territorio.
   - Una procesión de cabezudos que cruza el barrio.

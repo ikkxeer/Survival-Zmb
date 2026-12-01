@@ -26,6 +26,8 @@ const CB_WARN := Color("f0e442")
 const CB_DANGER := Color("d55ec8")
 const CAPTION_LIFE := 3.2
 var ann := {}              # title, sub, colour, t, life
+var ann_queue := []        # banners waiting their turn, so two at once are both read
+const ANN_READ := 2.6      # seconds a banner stays before the next one may replace it
 var report_lines := []
 var report_t := 0.0
 var last_gun := -1
@@ -82,6 +84,8 @@ func feed(state:Dictionary, id:int, loc:Dictionary, dt:float):
 	if not ann.is_empty():
 		ann.t += dt
 		if ann.t > ann.life: ann = {}
+	if not ann_queue.is_empty() and (ann.is_empty() or ann.t > ANN_READ):
+		ann = ann_queue.pop_front()
 	report_t = maxf(0.0, report_t - dt)
 	queue_redraw()
 
@@ -150,7 +154,9 @@ func draw_captions():
 		y -= 38
 
 func announce(title:String, sub:String, col:Color, life:float):
-	ann = {"title":title, "sub":sub, "col":col, "t":0.0, "life":life}    # keys filled in when drawn
+	var next := {"title":title, "sub":sub, "col":col, "t":0.0, "life":life}    # keys filled in when drawn
+	if not ann.is_empty() and ann.t < ANN_READ and ann_queue.size() < 3: ann_queue.append(next)
+	else: ann = next
 
 func report(lines:Array):
 	report_lines = lines

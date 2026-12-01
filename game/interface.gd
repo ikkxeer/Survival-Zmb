@@ -1741,9 +1741,16 @@ func draw_map(c:Control, big:bool):
 		var ep := world_to_map(c, Vector2(en[i + 2], en[i + 3]), big, 0.8 if kind != 7 else 2.0)
 		var ecol := Color("ff4d6d") if int(en[i + 6]) & 4 == 0 else Color("b07a8a")
 		if kind == 8: ecol = Color("b9a6ff")
-		var er := 6.0 if kind == 7 else (4.0 if kind == 8 else 2.6)
+		if kind == Data.SOWER: ecol = Color("c8f08a")
+		if kind == Data.ARMORED: ecol = Color("b9c2cc")
+		var er := 6.0 if kind == 7 else (4.0 if kind in [8, Data.SOWER, Data.ARMORED] else (1.8 if kind == Data.SEEDLING else 2.6))
 		c.draw_circle(ep, er * kk * (1.3 if big else 1.0), St.INK)
 		c.draw_circle(ep, (er - 1.0) * kk * (1.3 if big else 1.0), ecol)
+	# sprouts: little green buds that turn orange before hatching
+	for sp in s.get("sp", []):
+		var sm := world_to_map(c, Vector2(sp[1], sp[2]), big, 0.5)
+		c.draw_circle(sm, 3.6 * kk * (1.3 if big else 1.0), St.INK)
+		c.draw_circle(sm, 2.6 * kk * (1.3 if big else 1.0), Color("9fe07a").lerp(Color("ff9a6a"), clampf(sp[3], 0.0, 1.0)))
 	for sv in s.sv: St.text(c, world_to_map(c, Vector2(sv[1], sv[2]), big, 2.0) + Vector2(-5, 7), "!", 20, St.SUN, "title", 700, HORIZONTAL_ALIGNMENT_LEFT, -1, 5, St.INK)
 	for d in s.dr: map_dot(c, world_to_map(c, Vector2(d[1], d[2]), big, 0.8), 5.0 * kk, Color("4cc9f0"))
 	var stage_pos := world_to_map(c, Map.STAGE, big, 0.6)

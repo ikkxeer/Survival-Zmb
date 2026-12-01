@@ -40,6 +40,7 @@ func run():
 	g.pieces[0].state = 2
 	g.pieces[0].carrier = 11
 	g.wave = 3
+	g.introduced = {Data.SEEDLING: true}
 	g.start_dawn()
 	var data := g.to_save()
 	data["mode"] = "host"
@@ -56,6 +57,7 @@ func run():
 	check(h.wave == 4 and h.phase == P.DAWN, "Se continúa en el amanecer de la misma noche")
 	check(h.sites[0].claimed and h.structures.has(h.nav.cell_of(Vector2(4.5, 5.5))), "Se conservan territorio y defensas")
 	check(h.materials == g.materials, "Se conservan los materiales comunes")
+	check(h.introduced.has(Data.SEEDLING) and not h.introduced.has(Data.ARMORED), "Los brotados ya presentados no se vuelven a presentar")
 	check(h.players[3].coins == g.players[12].coins and g.players[12].coins >= 77 and h.players[3].guns.get(3, 0) == 2 and h.players[3].res[3] == 50 and h.players[3].role == 2, "Iker recupera fichas, arma mejorada, munición y oficio aunque entre tercero")
 	check(h.players[1].med == g.players[13].med and h.players[1].xp == g.players[13].xp and h.players[1].xp >= 95, "Noa recupera botiquines y experiencia")
 	check(h.players[2].coins == 6 and h.players[2].role == 1, "Un vecino nuevo empieza de cero")

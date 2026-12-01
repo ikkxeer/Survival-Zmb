@@ -181,6 +181,10 @@ const VOICES = [
 	[118.0, 0.75, -0.12, 0.05, 0.15, 24.0, 0.4],    # 5 Escupidor: a bubbling gurgle
 	[260.0, 0.6, 0.25, 0.08, 0.45, 7.0, 0.8],       # 6 Petardero: a hissing giggle
 	[44.0, 1.6, -0.15, 0.04, 0.3, 0.0, 0.15],       # 7 Gigantón: a rumbling roar
+	[300.0, 0.9, -0.4, 0.05, 0.05, 0.0, 0.5],       # 8 Plañidera (she wails with her own sound)
+	[72.0, 0.7, -0.08, 0.02, 0.18, 4.0, 0.25],      # 9 Acorazado: a hollow grunt inside the pot
+	[150.0, 0.9, 0.05, 0.14, 0.08, 0.0, 0.55],      # 10 Sembradora: an eerie crooning hum
+	[420.0, 0.25, 0.3, 0.15, 0.2, 18.0, 0.9],       # 11 Semilla: a squeaky chirp
 ]
 
 func level(src:PackedFloat32Array, rms:float) -> PackedFloat32Array:

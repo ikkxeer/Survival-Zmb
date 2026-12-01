@@ -85,10 +85,18 @@ static func bot(g, id:int, dt:float):
 		var way := route(g, p.p, home)
 		if way != Vector2.ZERO: move = way
 	shop(g, id, p)
-	# tracas for the Gigantón and the role ability once a fight is on, like a player would
+	# like a player told «🌱 Písalo»: go and tread on a sprout nearby when nothing is close
+	if best >= 5:
+		var near_sp := Vector2.INF
+		for sp in g.sprouts:
+			if sp.p.distance_to(p.p) < 9.0 and (near_sp == Vector2.INF or sp.p.distance_to(p.p) < near_sp.distance_to(p.p)): near_sp = sp.p
+		if near_sp != Vector2.INF:
+			var way:Vector2 = route(g, p.p, near_sp) if not g.nav.clear_line(p.p, near_sp) else (near_sp - p.p).normalized()
+			if way != Vector2.ZERO: move = way
+	# tracas for the Gigantón and the Acorazado, and the role ability once a fight is on
 	if best < 11 and p.tr > 0:
 		for e in g.enemies.values():
-			if e.k == Data.BOSS and e.p.distance_to(p.p) < 11 and e.get("rise", 0.0) <= 0:
+			if (e.k == Data.BOSS or e.k == Data.ARMORED) and e.p.distance_to(p.p) < 11 and e.p.distance_to(p.p) > 3.5 and e.get("rise", 0.0) <= 0:
 				g.act(id, "grenade", [e.p])
 				break
 	if best < 8 and p.ab <= 0: g.act(id, "ability")

@@ -76,6 +76,8 @@ var match_id := 0
 var jobs := []            # today's offers: {id,kind,size,p,state(0 offered,1 accepted,2 done,3 failed),mat,coins,progress,carrier,risk,area}
 var last_jobs := []
 var pending := {}
+var sprouts := []          # {id, p, t, owner}: planted by a Sembradora, they grow into brotados unless trodden on
+var introduced := {}       # newcomer kinds already presented this match (Data.INTROS)
 var best_moment := {"score":0, "text":""}    # the moment the end screen remembers
 var night_low := 1e9      # lowest the house has been tonight
 var core_by_kind := {}    # tonight's damage to the house by brotado kind, for balance telemetry
@@ -226,7 +228,7 @@ func to_save() -> Dictionary:
 	return {"wave":wave, "core":core, "core_max":core_max, "core_level":core_level, "materials":materials,
 		"players":pl, "structures":st, "sites":sites.duplicate(true), "loot":loot.duplicate(), "community":community.duplicate(), "posts":posts.duplicate(), "variant":variant, "relay":relay,
 		"pieces":pieces.map(func(pc): return {"state":3 if pc.state == 2 else pc.state, "p":pc.p}), "stats":stats.duplicate(),
-		"night_event":night_event, "weather":weather, "fronts":fronts.duplicate()}
+		"night_event":night_event, "weather":weather, "fronts":fronts.duplicate(), "introduced":introduced.keys()}
 
 func from_save(d:Dictionary):
 	wave = d.wave
@@ -260,6 +262,8 @@ func from_save(d:Dictionary):
 	night_event = d.night_event
 	weather = d.weather
 	fronts = d.fronts.duplicate()
+	introduced = {}
+	for k in d.get("introduced", []): introduced[int(k)] = true    # newcomers already presented
 	phase = P.DAWN
 	clock = 14.0
 	phase_len = 14.0
@@ -816,6 +820,7 @@ func melee(id:int, p:Dictionary):
 		if d > Data.MELEE.range + e.r: continue
 		if d > 0.3 and absf(p.aim.angle_to(rel)) > Data.MELEE.arc * 0.5: continue
 		damage_enemy(key, dmg, id, rel.normalized(), Data.MELEE.knock, true)
+	squash_near(p.p, Data.MELEE.range, id, p.aim, Data.MELEE.arc)
 
 func throw_grenade(id:int, p:Dictionary, target:Vector2):
 	if p.tr <= 0: return say(p, "No te quedan tracas")
@@ -923,9 +928,18 @@ func weapon_perk(gun:int, key:int, owner:int, at:Vector2, dmg:float):
 				e.stun = maxf(e.stun, 0.6)
 				emit("perk", [at.x, at.y, gun])
 
-func damage_enemy(key:int, dmg:float, owner:int, dir:Vector2 = Vector2.ZERO, knock:float = 0.0, can_crit:bool = false, crit_chance:float = 0.08):
+func damage_enemy(key:int, dmg:float, owner:int, dir:Vector2 = Vector2.ZERO, knock:float = 0.0, can_crit:bool = false, crit_chance:float = 0.08, directional:bool = true):
 	if not enemies.has(key): return
 	var e:Dictionary = enemies[key]
+	# the Acorazado's lid stops what comes from the front, unless it is stunned or caught in a blast
+	if e.k == Data.ARMORED and directional and dir != Vector2.ZERO and e.stun <= 0.2 and dir.dot(e.face) < -Data.ARMOR_ARC:
+		dmg *= Data.ARMOR_BLOCK
+		knock *= 0.2
+		can_crit = false
+		emit("clang", [e.p.x, e.p.y, owner])
+		if players.has(owner) and time - players[owner].get("armor_tip", -99.0) > 20.0:
+			players[owner].armor_tip = time
+			say(players[owner], "La tapa lo para por delante: rodéalo o atúrdelo")
 	var crit := can_crit and owner > 0 and rng.randf() < crit_chance
 	if crit: dmg *= 2.0
 	if e.lit: dmg *= 1.25
@@ -984,7 +998,8 @@ func explode(at:Vector2, radius:float, dmg:float, owner:int, hostile:bool, struc
 		var d:float = e.p.distance_to(at)
 		if d > radius + e.r: continue
 		var f := 1.0 - 0.5 * clampf(d / radius, 0, 1)
-		damage_enemy(key, dmg * f * (1.1 if hostile else 1.0), owner, (e.p - at).normalized(), 1.5, false)
+		damage_enemy(key, dmg * f * (1.1 if hostile else 1.0), owner, (e.p - at).normalized(), 1.5, false, 0.08, false)
+	squash_near(at, radius, owner)
 	if not hostile: return
 	for p in players.values():
 		var d:float = p.p.distance_to(at)
@@ -1055,7 +1070,7 @@ func new_enemy(kind:int, at:Vector2, goal:String, night:bool) -> Dictionary:
 		"kv":Vector2.ZERO, "night":night, "victim":-1, "retarget":rng.randf(), "face":Vector2.ZERO, "flash":0.0,
 		"lit":false, "climb":false, "fuse":0.0, "home":at, "guard":false, "guard_alert":0.0, "summon":8.0, "slam":0.0,
 		"atk":0.0, "surv":null, "stuck":0.0, "speed":def.speed * rng.randf_range(0.92, 1.08),
-		"rage":0.0, "wail":Data.WAIL_EVERY * 0.5, "wailing":0.0}
+		"rage":0.0, "wail":Data.WAIL_EVERY * 0.5, "wailing":0.0, "sow":Data.SOW_EVERY * 0.6}
 	enemies[serial] = e
 	return e
 
@@ -1264,6 +1279,10 @@ func start_night():
 		weights[4] = 2.0
 		weights[5] = 1.6
 	if wave >= 5: weights[6] = 1.6
+	# the newcomers: swarms of seeds, the armoured one with its pot, the sower
+	if wave >= Data.ENEMIES[Data.SEEDLING].from: weights[Data.SEEDLING] = 0.7 + wave * 0.05
+	if wave >= Data.ENEMIES[Data.ARMORED].from: weights[Data.ARMORED] = 1.2 + wave * 0.1
+	if wave >= Data.ENEMIES[Data.SOWER].from: weights[Data.SOWER] = 0.8
 	if night_event == 2 and weights.has(1): weights[1] *= 4.0
 	if variant == 2: weights[1] = weights.get(1, 3.0) * 2.0
 	if night_event == 3: weights[4] = weights.get(4, 1.0) * 3.0 + 2.0
@@ -1278,7 +1297,7 @@ func start_night():
 				break
 	if night_event == 6:
 		queue.append(Data.BOSS)
-	night_total = queue.size()
+	night_total = queue.size() + queue.count(Data.SEEDLING) * (Data.SWARM_SIZE[party() - 1] - 1)    # a swarm is one slot, many seeds
 	midnight = false
 	# Split the night into assaults with a respite between them.
 	assault_count = 2 if wave < 3 else 3
@@ -1317,12 +1336,34 @@ func spawn_tick(dt:float):
 	log_line({"evento":"grupo", "frente":Map.FRONT_NAMES[front], "tamano":group, "asalto":assault_index})
 	for i in group:
 		var kind:int = queue.pop_front()
-		var e := rise(new_enemy(kind, front_point(front), pick_goal(), true))
+		var at := front_point(front)
+		introduce(kind, front)
+		if kind == Data.SEEDLING:
+			swarm(at, true)
+			continue
+		var e := rise(new_enemy(kind, at, pick_goal(), true))
 		if kind == Data.BOSS:
 			e.goal = "base"
 			announce("¡Un Gigantón avanza por el %s!" % Map.FRONT_NAMES[front])
 	spawn_timer = maxf(2.2, 5.5 - wave * 0.2) * (0.6 if night_event == 2 else 1.0) + active * 0.04
 	if party() == 1 and fronts.size() > 1: spawn_timer += Data.SOLO_SWITCH
+
+func swarm(at:Vector2, night:bool):
+	## A swarm of seeds bursting out of the ground together.
+	var size:int = Data.SWARM_SIZE[party() - 1]
+	for n in size:
+		var spot := at + Vector2.from_angle(TAU * n / size) * rng.randf_range(0.4, 1.3)
+		if not nav.clear_spot(spot, 0.22, 0.1): spot = at
+		var e := rise(new_enemy(Data.SEEDLING, spot, "base", night))
+		e.rise *= 0.6
+
+func introduce(kind:int, front:int):
+	## The first time a newcomer turns up, everyone is told how to deal with it.
+	if not Data.INTROS.has(kind) or introduced.has(kind): return
+	introduced[kind] = true
+	emit("intro", [kind, front])
+	announce("¡Nuevo brotado por el %s: %s!" % [Map.FRONT_NAMES[front], Data.ENEMIES[kind].name.to_lower()])
+	log_line({"evento":"nuevo_brotado", "tipo":Data.ENEMIES[kind].name, "noche":wave})
 
 func check_midnight():
 	## Halfway through every night from the second one, the Plañidera arrives.
@@ -1339,6 +1380,71 @@ func check_midnight():
 	emit("midnight", [front, count])
 	announce("¡Medianoche! %s llora por el %s: callad su lamento" % ["Una plañidera" if count == 1 else "%d plañideras" % count, Map.FRONT_NAMES[front]])
 	log_line({"evento":"medianoche", "frente":Map.FRONT_NAMES[front], "planideras":count, "noche":wave})
+
+func sower_logic(key:int, e:Dictionary, dt:float) -> bool:
+	## Plants a sprout every few seconds and keeps her distance. Returns true when she moved herself.
+	e.sow -= dt
+	if e.sow <= 0 and e.stun <= 0:
+		e.sow = Data.SOW_EVERY
+		var mine := 0
+		for s in sprouts: if s.owner == key: mine += 1
+		if mine < Data.SPROUT_MAX[party() - 1] and rect_distance(Map.BASE, e.p) > 2.0 and nav.clear_spot(e.p, 0.3, 0.0):
+			serial += 1
+			sprouts.append({"id":serial, "p":e.p, "t":0.0, "owner":key})
+			e.atk = 0.6
+			emit("sow", [e.p.x, e.p.y])
+	if e.stun > 0 or e.wind > 0: return false
+	var near := {}
+	var nd := 99.0
+	for p in players.values():
+		if p.st == 0 and p.p.distance_to(e.p) < nd:
+			nd = p.p.distance_to(e.p)
+			near = p
+	if nd < 1.1: return false    # cornered: she scratches like any other
+	var dir := Vector2.ZERO
+	var out:Vector2 = e.p - Map.BASE_CENTER
+	if nd < Data.SOWER_SHY: dir = (e.p - near.p).normalized()
+	elif out.length() < Data.SOWER_RING.x: dir = out.normalized()    # never sows inside the defences
+	elif out.length() < Data.SOWER_RING.y:
+		dir = Vector2(-out.y, out.x).normalized() * (1.0 if key % 2 == 0 else -1.0)    # prowl round the house, sowing
+	else: return false
+	dir = steer(e, dir, dt)
+	e.face = e.face.lerp(dir, minf(1.0, 6.0 * dt)).normalized()
+	var spd:float = e.speed * (Data.SLOW_SPEED if e.get("slow", 0.0) > 0 else 1.0) * (Data.RAGE_SPEED if e.rage > 0 else 1.0)
+	e.p = nav.move(e.p, (dir * spd + e.kv) * dt, minf(e.r * 0.9, 0.42), 1)
+	return true
+
+func tick_sprouts(dt:float):
+	## Sprouts grow while nobody treads on them; then a brotado claws its way out.
+	for i in range(sprouts.size() - 1, -1, -1):
+		var s:Dictionary = sprouts[i]
+		s.t += dt
+		var by := -1
+		for id in players:
+			if players[id].st == 0 and players[id].p.distance_to(s.p) < Data.SPROUT_STEP: by = id
+		if by >= 0:
+			squash_sprout(i, by)
+			continue
+		if s.t >= Data.SPROUT_GROW:
+			sprouts.remove_at(i)
+			rise(new_enemy(0, s.p, "base", true))
+			emit("sprout_grow", [s.p.x, s.p.y])
+
+func squash_sprout(i:int, by:int):
+	var s:Dictionary = sprouts[i]
+	sprouts.remove_at(i)
+	emit("stomp", [s.p.x, s.p.y, by])
+	if players.has(by):
+		players[by].coins += 1
+		give_xp(players[by], 2)
+
+func squash_near(at:Vector2, radius:float, by:int, aim:Vector2 = Vector2.ZERO, arc:float = TAU):
+	## Sprouts caught by a blast or a frying pan.
+	for i in range(sprouts.size() - 1, -1, -1):
+		var rel:Vector2 = sprouts[i].p - at
+		if rel.length() > radius: continue
+		if aim != Vector2.ZERO and rel.length() > 0.3 and absf(aim.angle_to(rel)) > arc * 0.5: continue
+		squash_sprout(i, by)
 
 func wailer_logic(key:int, e:Dictionary, dt:float):
 	## Keeps her distance, drifts towards the house and wails to enrage the brotados around her.
@@ -1401,12 +1507,16 @@ func start_finale(p:Dictionary):
 func finale_tick(dt:float):
 	finale_t -= dt
 	if queue.is_empty() and night_alive() < 10 + 4 * players.size():
-		for i in 6: queue.append(rng.randi_range(0, mini(6, 2 + wave / 2)))
+		var pool := []
+		for k in [0, 1, 2, 3, 4, 5, 6, Data.ARMORED, Data.SOWER, Data.SEEDLING]:
+			if Data.ENEMIES[k].from <= maxi(wave, 3): pool.append(k)
+		for i in 6: queue.append(pool[rng.randi_range(0, pool.size() - 1)])
 	if finale_t <= 0:
 		victory = true
 		for key in enemies.keys():
 			emit("kill", [enemies[key].p.x, enemies[key].p.y, enemies[key].k, -9])
 		enemies.clear()
+		sprouts.clear()
 		queue.clear()
 		phase = P.OVER
 		report = ["¡La verbena brilla de nuevo! Habéis salvado el barrio en la noche %d" % wave]
@@ -1417,6 +1527,7 @@ func start_dawn():
 	phase = P.DAWN
 	clock = 14.0
 	phase_len = 14.0
+	sprouts.clear()
 	if night_low > 0 and night_low < core_max * 0.2:
 		moment(int(70 - night_low / core_max * 100), "La casa aguantó la noche %d con solo %d de resistencia" % [wave, int(night_low)])
 	wave += 1
@@ -1495,7 +1606,7 @@ func time_of_day() -> float:
 	return 0.9
 
 func remaining() -> int:
-	var n := queue.size() + night_alive()
+	var n := queue.size() + night_alive() + sprouts.size()
 	for a in assaults: n += a.size()
 	return n
 
@@ -1540,6 +1651,7 @@ func tick(dt:float):
 	build_buckets()
 	tick_structures(dt)
 	tick_enemies(dt)
+	tick_sprouts(dt)
 	tick_projectiles(dt)
 	tick_world(dt)
 	tick_jobs(dt)
@@ -1583,7 +1695,7 @@ func tick_phase(dt:float):
 					announce("¡Asalto %d de %d!" % [assault_index, assault_count])
 				return
 			spawn_tick(dt)
-			if queue.is_empty() and night_alive() == 0:
+			if queue.is_empty() and night_alive() == 0 and sprouts.is_empty():
 				if assaults.is_empty(): start_dawn()
 				else:
 					respite = RESPITE + Data.PRIEST_RESPITE * home_count(4)
@@ -2163,6 +2275,7 @@ func tick_enemies(dt:float):
 		if e.k == Data.WAILER:
 			wailer_logic(key, e, dt)
 			continue
+		if e.k == Data.SOWER and sower_logic(key, e, dt): continue
 		# --- ongoing wind-up
 		if e.wind > 0:
 			e.wind -= dt
@@ -2253,7 +2366,7 @@ func tick_enemies(dt:float):
 			if dd < min_d and dd > 0.001: sep += rel / dd * (min_d - dd) * 6.0
 		if dir != Vector2.ZERO:
 			dir = steer(e, dir, dt)
-			e.face = e.face.lerp(dir, minf(1.0, 8.0 * dt)).normalized()
+			e.face = e.face.lerp(dir, minf(1.0, (Data.ARMOR_TURN if e.k == Data.ARMORED else 8.0) * dt)).normalized()
 		var vel:Vector2 = dir * spd + sep.limit_length(3.0) + e.kv
 		var before:Vector2 = e.p
 		e.p = nav.move(e.p, vel * dt, minf(e.r * 0.9, 0.42), 2 if e.k == Data.CLIMBER else 1)
@@ -2492,7 +2605,7 @@ func snapshot() -> Dictionary:
 	return {"ph":phase, "w":wave, "c":clock, "cl":phase_len, "tod":time_of_day(), "core":core, "cmax":core_max, "clvl":core_level,
 		"mat":materials, "ev":night_event, "wx":weather, "fr":fronts, "rem":remaining(), "rs":respite, "as":[assault_index, assault_count], "bu":bundles.map(func(b): return [b.id, b.p.x, b.p.y, b.owner]), "tot":night_total,
 		"pl":pl, "en":en, "st":st, "si":si, "lo":loot.duplicate(), "pr":pr, "sv":sv, "dr":dr, "cm":community.duplicate(), "cp":posts.duplicate(), "var":variant,
-		"fx":events.duplicate(), "rep":report, "boss":boss, "sk":sk, "stats":stats, "time":time, "cc":claim_cost(), "br":br, "pc":pieces.map(func(pc): return [pc.state, pc.p.x, pc.p.y, pc.carrier]), "fin":finale_t if finale else -1.0, "vic":victory, "mid":match_id, "jobs":jobs.map(func(j): return [j.id, j.kind, j.size, j.p.x, j.p.y, j.state, j.mat, j.coins, j.progress, j.carrier, j.risk, j.area, j.get("found", true)]), "relay":relay, "sh":site_hit.duplicate(), "best":best_moment.text if phase == P.OVER else ""}
+		"fx":events.duplicate(), "rep":report, "boss":boss, "sk":sk, "stats":stats, "time":time, "cc":claim_cost(), "br":br, "pc":pieces.map(func(pc): return [pc.state, pc.p.x, pc.p.y, pc.carrier]), "fin":finale_t if finale else -1.0, "vic":victory, "mid":match_id, "jobs":jobs.map(func(j): return [j.id, j.kind, j.size, j.p.x, j.p.y, j.state, j.mat, j.coins, j.progress, j.carrier, j.risk, j.area, j.get("found", true)]), "relay":relay, "sh":site_hit.duplicate(), "best":best_moment.text if phase == P.OVER else "", "sp":sprouts.map(func(s): return [s.id, s.p.x, s.p.y, s.t / Data.SPROUT_GROW])}
 
 func load_structures(st:PackedInt32Array):
 	## Used by clients so local movement prediction collides with the same structures.

@@ -577,6 +577,11 @@ func explosion(at:Vector3, radius:float):
 
 func death(at:Vector3, kind:int):
 	# the body falls on its own now: a pop of confetti and leaves, dust at the feet
+	if kind == 11:    # a seed: a small puff of leaves at ankle height (they come seven at a time)
+		burst("leaves", at + Vector3(0, 0.4, 0))
+		return
+	if kind == 9: burst("sparks", at + Vector3(0, 1.6, 0))     # the pot clatters
+	if kind == 10: burst("clods", at + Vector3(0, 0.6, 0))     # her seeds scatter
 	burst("confetti", at + Vector3(0, 1.2, 0))
 	burst("leaves", at + Vector3(0, 1.3, 0))
 	burst("dust", at)

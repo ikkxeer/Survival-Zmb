@@ -423,6 +423,9 @@ const GAITS = {
 	6: {"stride":0.95, "leg":0.6, "lean":0.35, "sway":0.1, "arm":"hold", "duty":0.45},
 	7: {"stride":2.6, "leg":0.38, "lean":0.25, "sway":0.08, "arm":"giant", "duty":0.62},
 	8: {"stride":1.0, "leg":0.0, "lean":0.1, "sway":0.0, "arm":"wail", "duty":0.5},
+	9: {"stride":0.85, "leg":0.4, "lean":0.12, "sway":0.14, "arm":"shield", "duty":0.62},
+	10: {"stride":0.9, "leg":0.5, "lean":0.2, "sway":0.12, "arm":"sow", "duty":0.55},
+	11: {"stride":0.42, "leg":1.1, "lean":0.08, "sway":0.05, "arm":"scurry", "duty":0.4},
 }
 
 ## Zombie animation. vel: smoothed world velocity; flags from the snapshot; flash: hit flash.
@@ -440,7 +443,7 @@ func animate_zombie(dt:float, t:float, vel:Vector2, flags:int, flash:float = 0.0
 	var wailing := flags & 512 != 0
 	var g:Dictionary = GAITS.get(kind, GAITS[0])
 	var speed := vel.length()
-	var top:float = 3.4 if kind == 1 else (1.2 if kind in [2, 7] else 1.8)
+	var top:float = 3.4 if kind in [1, 11] else (1.2 if kind in [2, 7, 9] else 1.8)
 	move_amt = move_toward(move_amt, clampf(speed / top, 0.0, 1.2), dt * 4.0)
 	var moving := minf(move_amt, 1.0)
 	# hits: flinch on every new hit
@@ -491,13 +494,13 @@ func animate_zombie(dt:float, t:float, vel:Vector2, flags:int, flash:float = 0.0
 	if moving > 0.25: check_steps(pl, pr, speed * (3.0 if kind in [2, 7] else 1.0))
 	# ---- body
 	var mid_stance := 0.5 + 0.5 * cos(TAU * 2.0 * (pl - duty * 0.5))
-	var heavy := 1.0 if kind in [2, 7] else 0.0
+	var heavy := 1.0 if kind in [2, 7, 9] else 0.0
 	var bob := (mid_stance - 0.5) * (0.07 + 0.06 * heavy) * moving
 	var on_weak := clampf(1.0 - absf(fposmod(pl, 1.0) - duty * 0.5) / (duty * 0.5), 0.0, 1.0)
 	bob -= limp * 0.07 * on_weak * moving
 	var sway := sin(phase) * float(g.sway) * (0.4 + 0.6 * moving)
 	var lean_fwd:float = float(g.lean) * (0.55 + 0.45 * moving) + (0.15 if raging else 0.0)
-	var hop := absf(sin(phase)) * 0.12 * moving if kind == 6 else 0.0
+	var hop := absf(sin(phase)) * (0.12 if kind == 6 else 0.2) * moving if kind in [6, 11] else 0.0
 	var shake_v := (sin(t * 60.0) * 0.06) if stunned or fuse else 0.0
 	var climb_y := (0.55 + 0.3 * absf(sin(t * 6.0))) if climbing else 0.0
 	# ---- attack: rear back on the wind-up, then lunge and slam
@@ -506,7 +509,7 @@ func animate_zombie(dt:float, t:float, vel:Vector2, flags:int, flash:float = 0.0
 	elif wind_was:
 		wind_was = false
 		strike_t = 0.0
-		if kind in [2, 7]: emit_fx("slam")
+		if kind in [2, 7, 9]: emit_fx("slam")
 	strike_t += dt
 	var strike := 0.0
 	if strike_t < 0.35:
@@ -552,8 +555,21 @@ func animate_zombie(dt:float, t:float, vel:Vector2, flags:int, flash:float = 0.0
 		"giant":
 			arm_target = Vector2(-0.45 - 0.15 * sin(t * 1.3) - ph * 0.35 * moving, -0.45 - 0.15 * sin(t * 1.3) + ph * 0.35 * moving)
 			arm_z = Vector2(0.12, -0.12)
+		"shield":
+			# the lid held up in front of the face; it drops while stunned (that's the opening)
+			arm_target = Vector2(-0.35 if stunned else -1.58 + sin(t * 2.0) * 0.04, -0.6 + ph * 0.3 * moving)
+			arm_z = Vector2(0.0 if not stunned else 0.25, -0.15)
+		"sow":
+			# scattering seeds from the apron with sweeping throws
+			var fling := 0.5 + 0.5 * sin(t * 3.2 + position.x)
+			arm_target = Vector2(-0.5 + ph * 0.2, -0.4 - 1.1 * fling)
+			arm_z = Vector2(0.3, -0.4 - 0.6 * fling)
+			if attacking: arm_target.y = -2.4
+		"scurry":
+			arm_target = Vector2(-0.6 + sin(t * 22.0) * 0.7, -0.6 - sin(t * 22.0) * 0.7)
+			arm_z = Vector2(0.6, -0.6)
 	if windup:
-		arm_target = Vector2(-2.7, -2.6)
+		arm_target = Vector2(-1.45 if kind == 9 else -2.7, -2.6)    # the Acorazado keeps its lid up
 		arm_z = Vector2(0.3, -0.3)
 	if strike > 0.05:
 		arm_target = arm_target.lerp(Vector2(0.15, 0.2), strike)

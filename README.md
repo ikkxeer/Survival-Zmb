@@ -260,6 +260,9 @@ Cada arma se **mejora dos veces** en la tienda (+25 % de daño por nivel) y al n
 | 🧗 | **Trepador** | Noche 4 | Brazos largos: escala tus defensas en lugar de romperlas. |
 | 🌸 | **Escupidor** | Noche 4 | Barriga hinchada; escupe desde lejos. |
 | 🧨 | **Petardero** | Noche 5 | Chaleco de petardos. Explota y hiere también a otros brotados. |
+| 🌰 | **Enjambre de semillas** | Noche 3 | Semillas con patas que salen en grupo: rápidas, pero caen de un golpe. |
+| 🍲 | **Acorazado** | Noche 4 | Olla por casco y tapa por escudo: de frente apenas le entra nada. |
+| 👒 | **Sembradora** | Noche 5 | Huye de los vecinos y planta brotes que se convierten en brotados. |
 | 👹 | **Gigantón** | Cada 5 noches | Jefe: pisa en área, convoca brotados y hace temblar el suelo. |
 | 🕯️ | **Plañidera** | Medianoche, noche 2+ | Evento especial (ver abajo). |
 
@@ -283,6 +286,15 @@ Llega a **medianoche** a partir de la segunda noche (nunca en las del Gigantón)
 </td>
 </tr>
 </table>
+
+#### 🆕 Los recién llegados
+
+<p align="center"><img src="media/nuevos_brotados.jpg" alt="El Acorazado, la Sembradora y una semilla del enjambre" width="80%"></p>
+
+- 🍲 **Acorazado.** La tapa para casi todo lo que le llega de frente (balas, sartén y fuego: solo pasa un 12 %, con un «clanc»). Por los lados o por la espalda recibe el daño entero, y **gira despacio**, así que lo suyo es rodearlo entre dos. Las tracas y las explosiones le hacen daño igual, y si está **aturdido** (bobina, petardos) baja la guardia.
+- 👒 **Sembradora.** Ronda la casa por fuera de las defensas, se aparta de los vecinos y deja un **brote** cada 6 s (dos a la vez en solitario, hasta cuatro en grupo). Un brote **crece en 9 s** y de él sale un brotado: **písalo** (da una ficha), revientálo a sartenazos o con una traca. En pantalla aparece «🌱 Písalo» con la cuenta atrás, y la noche no acaba mientras quede alguno.
+- 🌰 **Enjambre de semillas.** Salen juntas (de cuatro en solitario a siete con cuatro vecinos), más rápidas que un corredor y con 9 de vida: cualquier disparo las tumba, pero si te rodean pican.
+- La **primera vez** que aparece cada uno en una partida, un cartel lo presenta y explica cómo vencerlo.
 
 La dificultad crece con **nuevas mezclas**, más frentes, eventos y presión sobre tu territorio, no solo con más vida.
 
@@ -472,6 +484,7 @@ godot --headless -s tests/match_test.gd     # 42 reglas de la simulación
 | `profile_test.gd` · `checkpoint_test.gd` · `settings_test.gd` | Rangos, guardados y ajustes, incluida la recuperación de archivos a medias. |
 | `soak_test.gd` | Cuatro bots juegan varias noches con una semilla fija (`-- --semilla=N`) y se mide el coste de cada paso. |
 | `keys_test.gd` | Los avisos muestran la tecla asignada por cada jugador, las teclas reservadas no se pueden reasignar y ningún texto escribe una tecla a mano. |
+| `brotados_test.gd` | Acorazado (frente, flancos, espalda, aturdido, tracas, giro lento), sembradora (brotes que se pisan o crecen, huida, límite) y enjambre (grupos, un golpe, noche de aparición). |
 | `stuck_test.gd` | Guardianes y brotados no aparecen pegados a un coche ni se quedan andando contra él (30 semillas, con la fila de coches del Economato). |
 | `balance_test.gd` | Varias partidas completas con bots y semillas fijas: qué noche rompe la defensa y qué brotados dañan la casa. `-- --partidas=5 --jugadores=2` |
 | `network_test.gd` · `join_test.gd` | Anfitrión y clientes ENet reales; sala llena y versión distinta. |

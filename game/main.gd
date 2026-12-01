@@ -75,6 +75,7 @@ var pred_cool := 0.0
 var pred_mag := 0
 var groan_t := 2.0
 var hit_sound_t := 0.0
+var clang_t := 0.0          # the lid's clang is rate-limited: a burst of bullets makes one ring
 var zap_sound_t := 0.0
 var heal_sound_t := 0.0
 var cam_focus := Vector3.ZERO
@@ -910,7 +911,8 @@ func handle_event(type:String, d:Array, me:int):
 			fx.death(at, d[2])
 			audio.play("pop", at + Vector3(0, 1, 0), -2, randf_range(0.9, 1.15))
 			if d[3] == me:
-				fx.number(at + Vector3(0, 0.6, 0), "+%d" % Data.ENEMIES[clampi(d[2], 0, Data.ENEMIES.size() - 1)].coins, Color("ffe680"), false)
+				var coins:int = Data.ENEMIES[clampi(d[2], 0, Data.ENEMIES.size() - 1)].coins
+				if coins > 0: fx.number(at + Vector3(0, 0.6, 0), "+%d" % coins, Color("ffe680"), false)
 				ui.canvas.killmark()
 				audio.play("killmark", null, -8, randf_range(0.95, 1.05))
 		"boom":
@@ -936,7 +938,7 @@ func handle_event(type:String, d:Array, me:int):
 			# a short scream as it lunges, in its own voice
 			if randf() < 0.4 and actors.horde.has(d[0]):
 				var z:Node3D = actors.horde[d[0]]
-				audio.play("scream%d" % clampi(z.kind, 0, 7), z.position + Vector3(0, 1.5, 0), -6, randf_range(0.92, 1.1))
+				if z.kind != Data.WAILER: audio.play("scream%d" % clampi(z.kind, 0, Data.ENEMIES.size() - 1), z.position + Vector3(0, 1.5, 0), -6 if z.kind != Data.SEEDLING else -10, randf_range(0.92, 1.1))
 		"slam_warn":
 			fx.ring(v3(d[0], d[1]), Color("ff5a5a"), 7.2, 7.2, 0.95, true)
 			ui.canvas.caption("Rugido del Gigantón: va a pisotear")
@@ -1001,6 +1003,29 @@ func handle_event(type:String, d:Array, me:int):
 			else: audio.play("down", null, 0, 0.7)
 		"down":
 			audio.play("down", v3(d[0], d[1], 1), 0)
+		"clang":
+			fx.burst("sparks", v3(d[0], d[1], 1.2))
+			if age - clang_t > 0.12:
+				clang_t = age
+				audio.play("clang", v3(d[0], d[1], 1.2), -4, randf_range(1.1, 1.35))
+				if int(d[2]) == my_id(): ui.canvas.caption("Clanc: la tapa del acorazado para el golpe")
+		"sow":
+			fx.burst("clods", v3(d[0], d[1], 0.2))
+			audio.play("dig", v3(d[0], d[1], 0.3), -10, 1.5)
+			if Vector2(d[0], d[1]).distance_to(local_pos) < 18.0: ui.canvas.caption("La sembradora planta un brote")
+		"stomp":
+			fx.burst("leaves", v3(d[0], d[1], 0.3))
+			fx.burst("goo", v3(d[0], d[1], 0.2))
+			audio.play("splat", v3(d[0], d[1], 0.3), -2, 1.3)
+			if int(d[2]) == my_id(): fx.number(v3(d[0], d[1], 0.6), "+1", Color("ffe680"), false)
+		"sprout_grow":
+			fx.burst("clods", v3(d[0], d[1], 0.2))
+			audio.play("crack", v3(d[0], d[1], 0.5), -2, 1.2)
+			ui.canvas.caption("Un brote revienta: sale un brotado")
+		"intro":
+			var info:Array = Data.INTROS.get(int(d[0]), ["", ""])
+			ui.big("NUEVO: " + info[0], info[1], Color("c8f08a"), 5.0)
+			audio.play("horn", null, -6, 0.8)
 		"perk":
 			# a weapon's last-level trick: sticky confetti, stunning firecrackers, leaping flames
 			match int(d[2]):
@@ -1226,7 +1251,7 @@ func _process(dt:float):
 		var keys := actors.horde.keys()
 		var z:Node3D = actors.horde[keys[randi() % keys.size()]]
 		if z.position.distance_to(cam_focus) < 18 and z.kind != 8:
-			audio.play("voice%d" % clampi(z.kind, 0, 7), z.position + Vector3(0, 1.5, 0), -10, randf_range(0.9, 1.12))
+			audio.play("voice%d" % clampi(z.kind, 0, Data.ENEMIES.size() - 1), z.position + Vector3(0, 1.5, 0), -10, randf_range(0.9, 1.12))
 	# post
 	if not p.is_empty():
 		screen_mat.set_shader_parameter("hurt", (1.0 if prefs.values.flashes else 0.4) * clampf(p.dmg * 2.0, 0.0, 0.6) + (0.25 if p.hp < p.hpmax * 0.3 and p.st == 0 else 0.0) * (0.5 + 0.5 * sin(age * 6.0)))
@@ -1378,6 +1403,12 @@ func indicators(s:Dictionary, me:int) -> Array:
 	var en:PackedFloat32Array = s.en
 	for i in range(0, en.size(), 8):
 		if int(en[i + 1]) == Data.WAILER: add.call(v3(en[i + 2], en[i + 3], 3.0), Color("b9a6ff"), "Plañidera")
+		elif int(en[i + 1]) == Data.SOWER: add.call(v3(en[i + 2], en[i + 3], 2.6), Color("c8f08a"), "Sembradora")
+	# sprouts close by: tread on them before they hatch
+	for sp in s.get("sp", []):
+		var at := Vector2(sp[1], sp[2])
+		if local_pos != Vector2.INF and at.distance_to(local_pos) < 22.0:
+			add.call(v3(at.x, at.y, 1.0), Color("9fe07a") if sp[3] < 0.7 else Color("ff9a6a"), "🌱 Písalo · %d s" % ceili((1.0 - sp[3]) * Data.SPROUT_GROW))
 	# groups coming out of the ground off camera: only at the screen edge, pointing to them
 	for m in rise_marks:
 		if m[2] < 2: continue

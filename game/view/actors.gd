@@ -39,6 +39,7 @@ var mounds := []             # [node, age]: holes left where brotados climbed ou
 var listener_pos := Vector3.ZERO
 var beacons := []
 var drops := {}
+var sprouts := {}            # id -> Node3D: sprouts planted by a Sembradora, growing
 var bundles := {}
 var piece_nodes := []
 var job_nodes := {}
@@ -612,6 +613,55 @@ func zombie_parts(kind:int, variant:int) -> Dictionary:
 			extra.cylinder(Kit.at(0, 0.7, 0), 0.08, 0.1, 0.4, vine, 8)
 			for i in 3:
 				extra.cylinder(Kit.rot(-0.6 + i * 0.6, 0.8, -0.3, 0.4 * i, -0.6, -0.5 + i * 0.5), 0.05, 0.02, 0.9, vine, 6)
+	match kind:
+		9:
+			# Acorazado: a stocky brotado in a padded apron, a cooking pot jammed on as a helmet
+			var tin := C("a9b3bf")
+			var copper := C("c8794a")
+			torso.box(Kit.at(0, 0.9, 0), Vector3(0.78, 0.62, 0.54), C("6f7f63"), 0.2, 0.25, 2)
+			torso.box(Kit.at(0, 0.88, 0.26), Vector3(0.62, 0.5, 0.06), C("d8c9a0"), 0.06)        # padded apron
+			for i in 3: torso.box(Kit.at(0, 0.72 + i * 0.14, 0.3), Vector3(0.58, 0.025, 0.02), C("b8a880"), 0.0)
+			torso.box(Kit.at(0, 1.12, 0.0), Vector3(0.9, 0.12, 0.6), copper, 0.05)                # a copper pan as a pauldron
+			torso.box(Kit.at(0, 0.64, 0), Vector3(0.72, 0.24, 0.52), pants, 0.1)
+			head_base(head, skin, true, 1.05)
+			head.cylinder(Kit.at(0, 0.66, 0), 0.47, 0.44, 0.42, tin, 18, true, 0.25)              # the pot
+			head.cylinder(Kit.at(0, 0.47, 0), 0.5, 0.5, 0.05, tin.darkened(0.15), 18, false)       # its rim
+			for sx in [-1.0, 1.0]:
+				head.box(Kit.at(sx * 0.56, 0.72, 0), Vector3(0.12, 0.05, 0.18), C("3a3a48"), 0.02)  # handles
+			head.box(Kit.at(0, 0.62, 0.43), Vector3(0.5, 0.05, 0.03), tin.darkened(0.3), 0.01)    # a dent
+			for i in 4: head.sphere(Kit.at(-0.3 + i * 0.2, 0.86, 0.38), Vector3(0.035, 0.035, 0.02), tin.lightened(0.3), 5, 3)
+			extra.cylinder(Kit.at(0, 0.98, 0), 0.025, 0.03, 0.14, C("4f9a4a"), 6)
+			extra.sphere(Kit.rot(0.08, 1.06, 0, 0, 0, 0.6), Vector3(0.12, 0.035, 0.06), C("7cd06a"), 8, 4)
+		10:
+			# Sembradora: a farmer gone to seed — straw hat with sprouts, apron pocket full of seeds
+			var straw := C("e9c46a")
+			torso.box(Kit.at(0, 0.88, 0), Vector3(0.6, 0.58, 0.44), C("8fae6a"), 0.18, 0.25, 2)
+			torso.box(Kit.at(0, 0.8, 0.23), Vector3(0.54, 0.54, 0.04), C("c89a6a"), 0.06)        # apron
+			torso.box(Kit.at(0, 0.7, 0.27), Vector3(0.4, 0.18, 0.06), C("a8784a"), 0.04)         # seed pocket
+			for i in 5: torso.sphere(Kit.at(-0.14 + i * 0.07, 0.8, 0.29), Vector3(0.03, 0.025, 0.02), C("6a4a2a"), 5, 3)
+			torso.box(Kit.at(0, 0.62, 0), Vector3(0.56, 0.22, 0.42), pants, 0.1)
+			# a wicker basket on the hip
+			torso.cylinder(Kit.at(-0.42, 0.72, 0.05), 0.16, 0.13, 0.2, C("b8864a"), 12, true)
+			torso.cylinder(Kit.rot(-0.42, 0.86, 0.05, 0, 0, PI * 0.5), 0.13, 0.13, 0.02, C("8a5a2a"), 12, false)
+			for i in 4: torso.sphere(Kit.at(-0.47 + (i % 2) * 0.1, 0.84, 0.0 + (i / 2) * 0.1), Vector3(0.04, 0.035, 0.04), C("7cd06a"), 6, 3)
+			head_base(head, skin, true, 0.95)
+			head.cylinder(Kit.at(0, 0.62, 0), 0.62, 0.6, 0.05, straw, 18)                         # wide brim
+			head.cylinder(Kit.at(0, 0.74, 0), 0.3, 0.26, 0.24, straw.darkened(0.05), 14)
+			head.cylinder(Kit.at(0, 0.66, 0), 0.31, 0.31, 0.05, C("4f9a4a"), 14, false)
+			for i in 6:
+				var a := TAU * i / 6.0
+				head.cylinder(Kit.rot(cos(a) * 0.5, 0.66, sin(a) * 0.5, 0, 0.3 * sin(a), -0.3 * cos(a)), 0.012, 0.012, 0.14, C("4f9a4a"), 4)
+				head.sphere(Kit.at(cos(a) * 0.52, 0.74, sin(a) * 0.52), Vector3(0.05, 0.025, 0.05), C("9fe07a"), 6, 3)
+			leaf_sprout(extra, 3)
+		11:
+			# Semilla: a seed with legs, two leaves sprouting and a little gaping mouth
+			var husk := C(["a8764a", "8f6a3a", "b98a52"][variant % 3])
+			torso.sphere(Kit.at(0, 0.62, 0), Vector3(0.42, 0.5, 0.42), husk, 14, 10, 0.25)
+			for i in 4: torso.box(Kit.rot(0, 0.62, 0, TAU * i / 8.0, 0, 0), Vector3(0.02, 0.86, 0.44), husk.darkened(0.15), 0.01)
+			torso.sphere(Kit.at(0, 0.5, 0.36), Vector3(0.14, 0.08, 0.06), C("3a1a2a"), 8, 5)
+			for i in 4: torso.cylinder(Kit.rot(-0.09 + i * 0.06, 0.55, 0.38, 0, PI, 0), 0.02, 0.0, 0.07, C("f6f0e0"), 4)
+			extra.cylinder(Kit.at(0, 0.1, 0), 0.025, 0.03, 0.2, C("4f9a4a"), 6)
+			for sx in [-1.0, 1.0]: extra.sphere(Kit.rot(sx * 0.12, 0.24, 0, 0, 0, sx * 0.6), Vector3(0.16, 0.04, 0.08), C("8fe06a"), 8, 4)
 	if kind == 8:
 		# Plañidera: a mourner in black with a tall comb and a lace mantilla,
 		# a pale face with hollow glowing eyes and a cold lantern
@@ -643,17 +693,53 @@ func zombie_parts(kind:int, variant:int) -> Dictionary:
 	var arm_len := 0.32
 	var thick := 1.0
 	if kind == 4: arm_len = 0.55
-	if kind == 2: thick = 1.25
+	if kind == 2 or kind == 9: thick = 1.25
+	if kind == 11:
+		arm_len = 0.16
+		thick = 0.55
 	if kind == 7:
 		out.arm_r = boss_arm(true)
 		out.arm_l = boss_arm(false)
 	if kind == 8:
 		out.arm_l = arm_mesh(C("2a2236"), C("d8d4e6"), 0.5, 0.75)
 		out.arm_r = arm_mesh(C("2a2236"), C("d8d4e6"), 0.5, 0.75)
-	out.arm = arm_mesh(shirt if kind in [0, 2] else (C("7a6aa8") if kind == 4 else (C("8a5ab8") if kind == 7 else skin)), skin, arm_len, thick)
-	out.leg = leg_mesh(pants, C("5a4a3a"), 1.25 if kind == 2 else 1.0)
+	var sleeve := shirt if kind in [0, 2] else (C("7a6aa8") if kind == 4 else (C("8a5ab8") if kind == 7 else skin))
+	if kind == 9: sleeve = C("6f7f63")
+	if kind == 10: sleeve = C("8fae6a")
+	if kind == 11: sleeve = C("a8764a")
+	out.arm = arm_mesh(sleeve, skin, arm_len, thick)
+	out.leg = leg_mesh(C("6a4a2a") if kind == 11 else pants, C("5a4a3a"), 1.25 if kind in [2, 9] else (0.5 if kind == 11 else 1.0))
 	cache[key] = out
 	return out
+
+func sprout_mound() -> ArrayMesh:
+	return cached("sprout_mound", func(k:Kit):
+		k.sphere(Kit.at(0, 0.0, 0), Vector3(0.42, 0.14, 0.42), C("6a4a32"), 12, 6)
+		for i in 6:
+			var a := TAU * i / 6.0 + 0.3
+			k.sphere(Kit.at(cos(a) * 0.36, 0.04, sin(a) * 0.36), Vector3(0.09, 0.06, 0.09), C("5a3e2a"), 6, 4)
+	)
+
+func sprout_bud() -> ArrayMesh:
+	## The bud grows from the mound; scaled by how close it is to hatching.
+	return cached("sprout_bud", func(k:Kit):
+		k.cylinder(Kit.at(0, 0.2, 0), 0.03, 0.04, 0.4, C("4f9a4a"), 6)
+		k.sphere(Kit.at(0, 0.46, 0), Vector3(0.13, 0.17, 0.13), C("9fe07a"), 10, 6)
+		k.sphere(Kit.at(0, 0.52, 0.08), Vector3(0.05, 0.04, 0.03), Kit.glow(C("ff5a7a"), 0.7), 6, 4)
+		for sx in [-1.0, 1.0]: k.sphere(Kit.rot(sx * 0.14, 0.3, 0, 0, 0, sx * 0.7), Vector3(0.14, 0.035, 0.07), C("7cd06a"), 8, 4)
+	)
+
+func pot_lid() -> ArrayMesh:
+	## A dented tin lid with a wooden knob, seen face-on by whoever stands in front.
+	return cached("potlid", func(k:Kit):
+		var tin := C("b9c2cc")
+		k.cylinder(Kit.at(0, 0, 0), 0.36, 0.36, 0.05, tin, 20, true, 0.2)
+		k.cylinder(Kit.at(0, 0.035, 0), 0.3, 0.26, 0.04, tin.lightened(0.12), 20)
+		k.cylinder(Kit.at(0, -0.02, 0), 0.37, 0.37, 0.02, C("7a8590"), 20, false)
+		k.sphere(Kit.at(0, -0.07, 0), Vector3(0.07, 0.05, 0.07), C("8b5e3c"), 8, 5)
+		k.box(Kit.rot(0.12, 0.03, 0.1, 0.5), Vector3(0.14, 0.012, 0.03), C("8a95a0"), 0.004)
+		k.box(Kit.rot(-0.15, 0.03, -0.08, -0.4), Vector3(0.1, 0.012, 0.025), C("8a95a0"), 0.004)
+	)
 
 func boss_arm(club:bool) -> ArrayMesh:
 	## The giant's arms: one ends in a tree-trunk club full of nails, the other in claws.
@@ -693,6 +779,8 @@ func make_zombie(kind:int, variant:int) -> Rig:
 		r.setup_pivots(2.75, 1.25, 0.3, 0.4, 3.0)
 	elif kind == 8:
 		r.setup_pivots(1.45, 0.3, 0.3, 0.1, 1.62)
+	elif kind == 11:
+		r.setup_pivots(0.72, 0.43, 0.58, 0.15, 0.55)
 	else:
 		r.setup_pivots(1.08, 0.36 if kind != 2 else 0.42, 0.62, 0.15, 1.18)
 	r.add_part(r.body, parts.torso, toon_char)
@@ -704,6 +792,9 @@ func make_zombie(kind:int, variant:int) -> Rig:
 		4: big = 0.95
 		5: big = 0.9
 		7: big = 2.2
+		9: big = 1.05
+		10: big = 0.95
+		11: big = 0.8
 	if kind == 8:
 		r.eyes = r.add_part(r.head, wailer_eyes(), glow_mat)
 		r.eyes.position = Vector3(0, 0.32, 0)
@@ -713,9 +804,12 @@ func make_zombie(kind:int, variant:int) -> Rig:
 		r.eyes.position = Vector3(0, 1.1, 0)
 	else:
 		r.eyes = r.add_part(r.head, eyes_mesh(true, big), toon)
-		r.eyes.position = Vector3(0, 0.36 * big, 0)
+		r.eyes.position = Vector3(0, 0.36 * big, 0) if kind != 11 else Vector3(0, 0.2, 0.17)    # the seed's eyes sit on its husk
 	if kind == 2: r.extra.position.y = 0.6
 	if kind == 7: r.extra.position.y = 1.4
+	if kind == 9: r.extra.position.y = 0.05
+	if kind == 10: r.extra.position.y = 0.05
+	if kind == 11: r.extra.position.y = 0.62
 	r.add_part(r.extra, parts.extra, toon_char)
 	r.add_part(r.arm_l, parts.get("arm_l", parts.arm), toon_char)
 	r.add_part(r.arm_r, parts.get("arm_r", parts.arm), toon_char)
@@ -731,6 +825,13 @@ func make_zombie(kind:int, variant:int) -> Rig:
 		r.add_part(r.leg_l, parts.leg, toon_char)
 		r.add_part(r.leg_r, parts.leg, toon_char)
 	if kind == 0 and variant % 2 == 1: r.limp = 0.8
+	if kind == 9:
+		# the pot lid, held up in front: what makes it front-proof
+		var lid := MeshInstance3D.new()
+		lid.mesh = pot_lid()
+		lid.material_override = toon_char
+		lid.position = Vector3(0.38, -0.44, 0.06)    # centred in front of the chest when the arm is up
+		r.arm_l.add_child(lid)
 	if kind == 8:
 		var lantern := MeshInstance3D.new()
 		lantern.mesh = wailer_lantern()
@@ -750,11 +851,13 @@ func make_zombie(kind:int, variant:int) -> Rig:
 		3: r.scale = Vector3.ONE * 1.1
 		4: r.scale = Vector3(0.95, 1.05, 0.95)
 		5: r.scale = Vector3.ONE * 1.05
+		9: r.scale = Vector3.ONE * 1.12
+		11: r.scale = Vector3.ONE * 0.55
 	add_extras(r, Data.ENEMIES[kind].r * 2.4)
 	r.bar = MeshInstance3D.new()
 	r.bar.mesh = bar_quad
 	r.bar.material_override = bar_mat
-	r.bar.position.y = 4.6 if kind == 7 else (2.7 if kind == 2 else (2.85 if kind == 8 else 2.25))
+	r.bar.position.y = 4.6 if kind == 7 else (2.7 if kind == 2 else (2.85 if kind == 8 else (2.6 if kind == 11 else 2.25)))
 	if kind == 7: r.bar.scale = Vector3(2.4, 1.8, 1)
 	r.bar.visible = false
 	r.bar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -1331,7 +1434,7 @@ func set_beacon(i:int, claimed:bool, frac:float):
 	n.set_meta("claimed", claimed)
 
 func clear_all():
-	for d in [heroes, horde, structs, drops, people, bundles]:
+	for d in [heroes, horde, structs, drops, people, bundles, sprouts]:
 		for n in d.values(): n.queue_free()
 		d.clear()
 	for n in community: n.queue_free()
@@ -1659,6 +1762,31 @@ func apply(s:Dictionary, me:int):
 		if not dr_seen.has(id):
 			drops[id].queue_free()
 			drops.erase(id)
+	# sprouts: a mound of fresh earth and a bud that swells until a brotado bursts out
+	var sp_seen := {}
+	for sp in s.get("sp", []):
+		var id:int = sp[0]
+		sp_seen[id] = true
+		if not sprouts.has(id):
+			var n := Node3D.new()
+			var mound := MeshInstance3D.new()
+			mound.mesh = sprout_mound()
+			mound.material_override = toon
+			n.add_child(mound)
+			var bud := MeshInstance3D.new()
+			bud.mesh = sprout_bud()
+			bud.material_override = toon_char
+			bud.name = "bud"
+			n.add_child(bud)
+			add_child(n)
+			sprouts[id] = n
+		var node:Node3D = sprouts[id]
+		node.position = Vector3(sp[1], 0.0, sp[2])
+		node.set_meta("grow", float(sp[3]))
+	for id in sprouts.keys():
+		if not sp_seen.has(id):
+			sprouts[id].queue_free()
+			sprouts.erase(id)
 	# pieces of the verbena
 	var pcs:Array = s.get("pc", [])
 	for i in mini(pcs.size(), piece_nodes.size()):
@@ -1984,6 +2112,14 @@ func update(dt:float, t:float, s:Dictionary, local_pos:Vector3, local_aim:Vector
 			n.rotation.y = t * 0.8
 		n.position = n.position.lerp(target, 1.0 - exp(-14.0 * dt)) if n.position.distance_to(target) < 6.0 else target
 		sp.position.y = 1.5 + sin(t * 3.0) * 0.1
+	for id in sprouts:
+		# the bud swells as it grows and shudders in the last seconds before hatching
+		var n:Node3D = sprouts[id]
+		var g:float = n.get_meta("grow", 0.0)
+		var bud := n.get_node("bud") as Node3D
+		var shake := (sin(t * 40.0 + id) * 0.08 * smoothstep(0.7, 1.0, g))
+		bud.scale = Vector3.ONE * (0.35 + 1.0 * g) * (1.0 + 0.08 * sin(t * (4.0 + 10.0 * g) + id))
+		bud.rotation = Vector3(shake, t * 0.6, -shake)
 	for id in drops:
 		var d:Array = drop_info[id]
 		var mi:MeshInstance3D = drops[id]
